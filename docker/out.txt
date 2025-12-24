@@ -1,0 +1,3990 @@
+lua = "/usr/share/rspamd/rules/rspamd.lua";
+metric {
+    name = "default";
+}
+actions {
+    reject = 15;
+    add_header = 6;
+    greylist = 4;
+}
+group {
+    headers {
+        description = "Various headers checks";
+        max_score = 8.0;
+        symbols {
+            FORGED_SENDER {
+                weight = 0.300000;
+                description = "Sender is forged (different From: header and smtp MAIL FROM: addresses)";
+            }
+            R_MIXED_CHARSET {
+                weight = 5.0;
+                description = "Mixed characters in a message";
+                one_shot = true;
+            }
+            R_MIXED_CHARSET_URL {
+                weight = 7.0;
+                description = "Mixed characters in a URL inside message";
+                one_shot = true;
+            }
+            FORGED_RECIPIENTS {
+                weight = 2.0;
+                description = "Recipients are not the same as RCPT TO: mail command";
+            }
+            FORGED_RECIPIENTS_MAILLIST {
+                weight = 0.0;
+                description = "Recipients are not the same as RCPT TO: mail command, but a message from a maillist";
+            }
+            FORGED_SENDER_MAILLIST {
+                weight = 0.0;
+                description = "Sender is not the same as MAIL FROM: envelope, but a message is from a maillist";
+            }
+            ONCE_RECEIVED {
+                weight = 0.100000;
+                description = "One received header in a message";
+            }
+            ONCE_RECEIVED_STRICT {
+                weight = 4.0;
+                description = "One received header with 'bad' patterns inside";
+            }
+            DIRECT_TO_MX {
+                weight = 0.0;
+                description = "Message has been directly delivered from MUA to local MX";
+            }
+            MAILLIST {
+                weight = -0.200000;
+                description = "Message seems to be from maillist";
+            }
+            BOUNCE {
+                weight = -0.100000;
+                description = "(Non) Delivery Status Notification";
+            }
+        }
+    }
+}
+group {
+    subject {
+        description = "Subject filters";
+        max_score = 6.0;
+        symbols {}
+    }
+}
+group {
+    mua {
+        description = "MUA forgeries";
+        symbols {
+            FORGED_MUA_MAILLIST {
+                weight = 0.0;
+                description = "Avoid false positives for FORGED_MUA_* in maillist";
+            }
+        }
+    }
+}
+group {
+    rbl {
+        description = "IP DNS lists";
+        symbols {
+            DNSWL_BLOCKED {
+                weight = 0.0;
+                description = "https://www.dnswl.org: Resolver blocked due to excessive queries";
+                groups [
+                    "dnswl",
+                    "blocked",
+                ]
+            }
+            RCVD_IN_DNSWL {
+                weight = 0.0;
+                description = "Unrecognised result from https://www.dnswl.org";
+                groups [
+                    "dnswl",
+                ]
+            }
+            RCVD_IN_DNSWL_NONE {
+                weight = 0.0;
+                description = "Sender listed at https://www.dnswl.org, no trust";
+                groups [
+                    "dnswl",
+                ]
+            }
+            RCVD_IN_DNSWL_LOW {
+                weight = -0.100000;
+                description = "Sender listed at https://www.dnswl.org, low trust";
+                groups [
+                    "dnswl",
+                ]
+            }
+            RCVD_IN_DNSWL_MED {
+                weight = -0.200000;
+                description = "Sender listed at https://www.dnswl.org, medium trust";
+                groups [
+                    "dnswl",
+                ]
+            }
+            RCVD_IN_DNSWL_HI {
+                weight = -0.500000;
+                description = "Sender listed at https://www.dnswl.org, high trust";
+                groups [
+                    "dnswl",
+                ]
+            }
+            DWL_DNSWL_BLOCKED {
+                weight = 0.0;
+                description = "https://www.dnswl.org: Resolver blocked due to excessive queries (DWL)";
+                groups [
+                    "dnswl",
+                    "blocked",
+                ]
+            }
+            DWL_DNSWL {
+                weight = 0.0;
+                description = "Unrecognised result from https://www.dnswl.org (DWL)";
+                groups [
+                    "dnswl",
+                ]
+            }
+            DWL_DNSWL_NONE {
+                weight = 0.0;
+                description = "Message has a valid dkim signature originated from domain listed at https://www.dnswl.org, no trust";
+                groups [
+                    "dnswl",
+                ]
+            }
+            DWL_DNSWL_LOW {
+                weight = -1.0;
+                description = "Message has a valid dkim signature originated from domain listed at https://www.dnswl.org, low trust";
+                groups [
+                    "dnswl",
+                ]
+            }
+            DWL_DNSWL_MED {
+                weight = -2.0;
+                description = "Message has a valid dkim signature originated from domain listed at https://www.dnswl.org, medium trust";
+                groups [
+                    "dnswl",
+                ]
+            }
+            DWL_DNSWL_HI {
+                weight = -3.500000;
+                description = "Message has a valid dkim signature originated from domain listed at https://www.dnswl.org, high trust";
+                groups [
+                    "dnswl",
+                ]
+            }
+            RBL_SPAMHAUS {
+                weight = 0.0;
+                description = "Unrecognised result from Spamhaus ZEN";
+                groups [
+                    "spamhaus",
+                ]
+            }
+            RBL_SPAMHAUS_SBL {
+                weight = 4.0;
+                description = "From address is listed in Spamhaus SBL";
+                groups [
+                    "spamhaus",
+                ]
+            }
+            RBL_SPAMHAUS_CSS {
+                weight = 2.0;
+                description = "From address is listed in Spamhaus CSS";
+                groups [
+                    "spamhaus",
+                ]
+            }
+            RBL_SPAMHAUS_XBL {
+                weight = 4.0;
+                description = "From address is listed in Spamhaus XBL";
+                groups [
+                    "spamhaus",
+                ]
+            }
+            RBL_SPAMHAUS_PBL {
+                weight = 2.0;
+                description = "From address is listed in Spamhaus PBL";
+                groups [
+                    "spamhaus",
+                ]
+            }
+            RBL_SPAMHAUS_DROP {
+                weight = 7.0;
+                description = "From address is listed in Spamhaus DROP";
+                groups [
+                    "spamhaus",
+                ]
+            }
+            RBL_SPAMHAUS_BLOCKED_OPENRESOLVER {
+                weight = 0.0;
+                description = "You are querying Spamhaus from an open resolver, please see https://www.spamhaus.org/returnc/pub/";
+                groups [
+                    "spamhaus",
+                    "blocked",
+                ]
+            }
+            RBL_SPAMHAUS_BLOCKED {
+                weight = 0.0;
+                description = "You are exceeding the query limit, please see https://www.spamhaus.org/returnc/vol/";
+                groups [
+                    "spamhaus",
+                    "blocked",
+                ]
+            }
+            RECEIVED_SPAMHAUS_SBL {
+                weight = 3.0;
+                description = "Received address is listed in Spamhaus SBL";
+                groups [
+                    "spamhaus",
+                ]
+                one_shot = true;
+            }
+            RECEIVED_SPAMHAUS_CSS {
+                weight = 1.0;
+                description = "Received address is listed in Spamhaus CSS";
+                groups [
+                    "spamhaus",
+                ]
+                one_shot = true;
+            }
+            RECEIVED_SPAMHAUS_XBL {
+                weight = 1.0;
+                description = "Received address is listed in Spamhaus XBL";
+                groups [
+                    "spamhaus",
+                ]
+                one_shot = true;
+            }
+            RECEIVED_SPAMHAUS_PBL {
+                weight = 0.0;
+                description = "Received address is listed in Spamhaus PBL";
+                groups [
+                    "spamhaus",
+                ]
+                one_shot = true;
+            }
+            RECEIVED_SPAMHAUS_DROP {
+                weight = 6.0;
+                description = "Received address is listed in Spamhaus DROP";
+                groups [
+                    "spamhaus",
+                ]
+                one_shot = true;
+            }
+            RECEIVED_SPAMHAUS_BLOCKED_OPENRESOLVER {
+                weight = 0.0;
+                description = "You are querying Spamhaus from an open resolver, please see https://www.spamhaus.org/returnc/pub/";
+                groups [
+                    "spamhaus",
+                    "blocked",
+                ]
+            }
+            RECEIVED_SPAMHAUS_BLOCKED {
+                weight = 0.0;
+                description = "You are exceeding the query limit, please see https://www.spamhaus.org/returnc/vol/";
+                groups [
+                    "spamhaus",
+                    "blocked",
+                ]
+            }
+            RBL_SENDERSCORE_UNKNOWN {
+                weight = 0.0;
+                description = "Unrecognised result from SenderScore RPBL";
+            }
+            RBL_SENDERSCORE_BOT {
+                weight = 2.0;
+                description = "From address is listed in SenderScore RPBL - botnet";
+                groups [
+                    "senderscore",
+                ]
+            }
+            RBL_SENDERSCORE_NA {
+                weight = 0.0;
+                description = "From address is listed in SenderScore RPBL - noauth";
+                groups [
+                    "senderscore",
+                ]
+            }
+            RBL_SENDERSCORE_NA_BOT {
+                weight = 1.0;
+                description = "From address is listed in SenderScore RPBL - noauth+botnet";
+                groups [
+                    "senderscore",
+                ]
+            }
+            RBL_SENDERSCORE_PRST {
+                weight = 2.0;
+                description = "From address is listed in SenderScore RPBL - pristine";
+                groups [
+                    "senderscore",
+                ]
+            }
+            RBL_SENDERSCORE_PRST_BOT {
+                weight = 3.0;
+                description = "From address is listed in SenderScore RPBL - pristine+botnet";
+                groups [
+                    "senderscore",
+                ]
+            }
+            RBL_SENDERSCORE_PRST_NA {
+                weight = 2.0;
+                description = "From address is listed in SenderScore RPBL - pristine+noauth";
+                groups [
+                    "senderscore",
+                ]
+            }
+            RBL_SENDERSCORE_PRST_NA_BOT {
+                weight = 3.0;
+                description = "From address is listed in SenderScore RPBL - pristine+noauth+botnet";
+                groups [
+                    "senderscore",
+                ]
+            }
+            RBL_SENDERSCORE_SUS_ATT {
+                weight = 1.0;
+                description = "From address is listed in SenderScore RPBL - suspect_attachments";
+                groups [
+                    "senderscore",
+                ]
+            }
+            RBL_SENDERSCORE_SUS_ATT_NA {
+                weight = 1.0;
+                description = "From address is listed in SenderScore RPBL - suspect_attachments+noauth";
+                groups [
+                    "senderscore",
+                ]
+            }
+            RBL_SENDERSCORE_SUS_ATT_NA_BOT {
+                weight = 1.500000;
+                description = "From address is listed in SenderScore RPBL - suspect_attachments+noauth+botnet";
+                groups [
+                    "senderscore",
+                ]
+            }
+            RBL_SENDERSCORE_SUS_ATT_PRST_NA {
+                weight = 3.0;
+                description = "From address is listed in SenderScore RPBL - suspect_attachments+pristine+noauth";
+                groups [
+                    "senderscore",
+                ]
+            }
+            RBL_SENDERSCORE_SUS_ATT_PRST_NA_BOT {
+                weight = 3.500000;
+                description = "From address is listed in SenderScore RPBL - suspect_attachments+pristine+noauth+botnet";
+                groups [
+                    "senderscore",
+                ]
+            }
+            RBL_SENDERSCORE_SCORE {
+                weight = 2.0;
+                description = "From address is listed in SenderScore RPBL - sender_score";
+                groups [
+                    "senderscore",
+                ]
+            }
+            RBL_SENDERSCORE_SCORE_NA {
+                weight = 2.0;
+                description = "From address is listed in SenderScore RPBL - sender_score+noauth";
+                groups [
+                    "senderscore",
+                ]
+            }
+            RBL_SENDERSCORE_SCORE_PRST {
+                weight = 4.0;
+                description = "From address is listed in SenderScore RPBL - sender_score+pristine";
+                groups [
+                    "senderscore",
+                ]
+            }
+            RBL_SENDERSCORE_SCORE_PRST_NA {
+                weight = 4.0;
+                description = "From address is listed in SenderScore RPBL - sender_score+pristine+noauth";
+                groups [
+                    "senderscore",
+                ]
+            }
+            RBL_SENDERSCORE_SCORE_SUS_ATT_NA {
+                weight = 3.0;
+                description = "From address is listed in SenderScore RPBL - sender_score+suspect_attachments+noauth";
+                groups [
+                    "senderscore",
+                ]
+            }
+            RBL_SENDERSCORE_BLOCKED {
+                weight = 0.0;
+                description = "Excessive number of queries to SenderScore RPBL, more info: https://knowledge.validity.com/hc/en-us/articles/20961730681243";
+                groups [
+                    "senderscore",
+                    "blocked",
+                ]
+            }
+            RBL_SENDERSCORE_REPUT_UNKNOWN {
+                weight = 0.0;
+                description = "Unrecognized result from SenderScore Reputation list.";
+                groups [
+                    "senderscore",
+                ]
+            }
+            RBL_SENDERSCORE_REPUT_0 {
+                weight = 4.0;
+                description = "SenderScore Reputation: Very Bad (0-9).";
+                groups [
+                    "senderscore",
+                ]
+            }
+            RBL_SENDERSCORE_REPUT_1 {
+                weight = 3.500000;
+                description = "SenderScore Reputation: Bad (10-19).";
+                groups [
+                    "senderscore",
+                ]
+            }
+            RBL_SENDERSCORE_REPUT_2 {
+                weight = 3.0;
+                description = "SenderScore Reputation: Bad (20-29).";
+                groups [
+                    "senderscore",
+                ]
+            }
+            RBL_SENDERSCORE_REPUT_3 {
+                weight = 2.500000;
+                description = "SenderScore Reputation: Bad (30-39).";
+                groups [
+                    "senderscore",
+                ]
+            }
+            RBL_SENDERSCORE_REPUT_4 {
+                weight = 2.0;
+                description = "SenderScore Reputation: Bad (40-49).";
+                groups [
+                    "senderscore",
+                ]
+            }
+            RBL_SENDERSCORE_REPUT_5 {
+                weight = 1.500000;
+                description = "SenderScore Reputation: Bad (50-59).";
+                groups [
+                    "senderscore",
+                ]
+            }
+            RBL_SENDERSCORE_REPUT_6 {
+                weight = 1.0;
+                description = "SenderScore Reputation: Bad (60-69).";
+                groups [
+                    "senderscore",
+                ]
+            }
+            RBL_SENDERSCORE_REPUT_7 {
+                weight = 0.500000;
+                description = "SenderScore Reputation: Bad (70-79).";
+                groups [
+                    "senderscore",
+                ]
+            }
+            RBL_SENDERSCORE_REPUT_8 {
+                weight = 0.0;
+                description = "SenderScore Reputation: Neutral (80-89).";
+                groups [
+                    "senderscore",
+                ]
+            }
+            RBL_SENDERSCORE_REPUT_9 {
+                weight = -1.0;
+                description = "SenderScore Reputation: Good (90-100).";
+                groups [
+                    "senderscore",
+                ]
+            }
+            RBL_SENDERSCORE_REPUT_BLOCKED {
+                weight = 0.0;
+                description = "Excessive number of queries to SenderScore RPBL, more info: https://knowledge.validity.com/hc/en-us/articles/20961730681243";
+                groups [
+                    "senderscore",
+                    "blocked",
+                ]
+            }
+            MAILSPIKE {
+                weight = 0.0;
+                description = "Unrecognised result from Mailspike";
+                groups [
+                    "mailspike",
+                ]
+            }
+            RWL_MAILSPIKE_NEUTRAL {
+                weight = 0.0;
+                description = "Neutral result from Mailspike";
+                groups [
+                    "mailspike",
+                ]
+            }
+            RBL_MAILSPIKE_WORST {
+                weight = 2.0;
+                description = "From address is listed in Mailspike RBL - worst possible reputation";
+                groups [
+                    "mailspike",
+                ]
+            }
+            RBL_MAILSPIKE_VERYBAD {
+                weight = 1.500000;
+                description = "From address is listed in Mailspike RBL - very bad reputation";
+                groups [
+                    "mailspike",
+                ]
+            }
+            RBL_MAILSPIKE_BAD {
+                weight = 1.0;
+                description = "From address is listed in Mailspike RBL - bad reputation";
+                groups [
+                    "mailspike",
+                ]
+            }
+            RWL_MAILSPIKE_POSSIBLE {
+                weight = 0.0;
+                description = "From address is listed in Mailspike RWL - possibly legit";
+                groups [
+                    "mailspike",
+                ]
+            }
+            RWL_MAILSPIKE_GOOD {
+                weight = -0.100000;
+                description = "From address is listed in Mailspike RWL - good reputation";
+                groups [
+                    "mailspike",
+                ]
+            }
+            RWL_MAILSPIKE_VERYGOOD {
+                weight = -0.200000;
+                description = "From address is listed in Mailspike RWL - very good reputation";
+                groups [
+                    "mailspike",
+                ]
+            }
+            RWL_MAILSPIKE_EXCELLENT {
+                weight = -0.400000;
+                description = "From address is listed in Mailspike RWL - excellent reputation";
+                groups [
+                    "mailspike",
+                ]
+            }
+            RBL_SEM {
+                weight = 1.0;
+                description = "From address is listed in Spameatingmonkey RBL";
+                groups [
+                    "sem",
+                ]
+            }
+            RBL_SEM_IPV6 {
+                weight = 1.0;
+                description = "From address is listed in Spameatingmonkey RBL (IPv6)";
+                groups [
+                    "sem",
+                ]
+            }
+            RBL_VIRUSFREE_BOTNET {
+                weight = 2.0;
+                description = "From address is listed in virusfree.cz BL";
+            }
+            RBL_BLOCKLISTDE {
+                weight = 4.0;
+                description = "From address is listed in Blocklist (https://www.blocklist.de/)";
+                groups [
+                    "blocklistde",
+                ]
+            }
+            RECEIVED_BLOCKLISTDE {
+                weight = 3.0;
+                description = "Received address is listed in Blocklist (https://www.blocklist.de/)";
+                groups [
+                    "blocklistde",
+                ]
+                one_shot = true;
+            }
+        }
+    }
+}
+group {
+    senderscore {
+        max_score = 4.0;
+    }
+}
+group {
+    statistics {
+        description = "Statistical symbols";
+        symbols {
+            BAYES_SPAM {
+                weight = 5.100000;
+                description = "Message probably spam, probability: ";
+            }
+            BAYES_HAM {
+                weight = -3.0;
+                description = "Message probably ham, probability: ";
+            }
+        }
+    }
+}
+group {
+    fuzzy {
+        description = "Fuzzy hashes group";
+        symbols {
+            FUZZY_UNKNOWN {
+                weight = 5.0;
+                description = "Generic fuzzy hash match, bl.rspamd.com";
+            }
+            FUZZY_DENIED {
+                weight = 12.0;
+                description = "Denied fuzzy hash, bl.rspamd.com";
+            }
+            FUZZY_PROB {
+                weight = 5.0;
+                description = "Probable fuzzy hash, bl.rspamd.com";
+            }
+            FUZZY_WHITE {
+                weight = -2.100000;
+                description = "Whitelisted fuzzy hash, bl.rspamd.com";
+            }
+        }
+    }
+}
+group {
+    policies {
+        description = "SPF, DKIM, DMARC, ARC";
+        symbols {
+            R_SPF_FAIL {
+                weight = 1.0;
+                description = "SPF verification failed";
+                groups [
+                    "spf",
+                ]
+            }
+            R_SPF_SOFTFAIL {
+                weight = 0.0;
+                description = "SPF verification soft-failed";
+                groups [
+                    "spf",
+                ]
+            }
+            R_SPF_NEUTRAL {
+                weight = 0.0;
+                description = "SPF policy is neutral";
+                groups [
+                    "spf",
+                ]
+            }
+            R_SPF_ALLOW {
+                weight = -0.200000;
+                description = "SPF verification allows sending";
+                groups [
+                    "spf",
+                ]
+            }
+            R_SPF_DNSFAIL {
+                weight = 0.0;
+                description = "SPF DNS failure";
+                groups [
+                    "spf",
+                ]
+            }
+            R_SPF_NA {
+                weight = 0.0;
+                description = "Missing SPF record";
+                one_shot = true;
+                groups [
+                    "spf",
+                ]
+            }
+            R_SPF_PERMFAIL {
+                weight = 0.0;
+                description = "SPF record is malformed or persistent DNS error";
+                groups [
+                    "spf",
+                ]
+            }
+            R_SPF_PLUSALL {
+                weight = 4.0;
+                description = "SPF record allows to send from any IP";
+                groups [
+                    "spf",
+                ]
+            }
+            R_DKIM_REJECT {
+                weight = 1.0;
+                description = "DKIM verification failed";
+                one_shot = true;
+                groups [
+                    "dkim",
+                ]
+            }
+            R_DKIM_TEMPFAIL {
+                weight = 0.0;
+                description = "DKIM verification soft-failed";
+                groups [
+                    "dkim",
+                ]
+            }
+            R_DKIM_PERMFAIL {
+                weight = 0.0;
+                description = "DKIM verification hard-failed (invalid)";
+                groups [
+                    "dkim",
+                ]
+            }
+            R_DKIM_ALLOW {
+                weight = -0.200000;
+                description = "DKIM verification succeed";
+                one_shot = true;
+                groups [
+                    "dkim",
+                ]
+            }
+            R_DKIM_NA {
+                weight = 0.0;
+                description = "Missing DKIM signature";
+                one_shot = true;
+                groups [
+                    "dkim",
+                ]
+            }
+            DMARC_POLICY_ALLOW {
+                weight = -0.500000;
+                description = "DMARC permit policy";
+                groups [
+                    "dmarc",
+                ]
+            }
+            DMARC_POLICY_ALLOW_WITH_FAILURES {
+                weight = -0.500000;
+                description = "DMARC permit policy with DKIM/SPF failure";
+                groups [
+                    "dmarc",
+                ]
+            }
+            DMARC_POLICY_REJECT {
+                weight = 2.0;
+                description = "DMARC reject policy";
+                groups [
+                    "dmarc",
+                ]
+            }
+            DMARC_POLICY_QUARANTINE {
+                weight = 1.500000;
+                description = "DMARC quarantine policy";
+                groups [
+                    "dmarc",
+                ]
+            }
+            DMARC_POLICY_SOFTFAIL {
+                weight = 0.100000;
+                description = "DMARC failed";
+                groups [
+                    "dmarc",
+                ]
+            }
+            DMARC_NA {
+                weight = 0.0;
+                description = "No DMARC record";
+                groups [
+                    "dmarc",
+                ]
+            }
+            ARC_ALLOW {
+                weight = -1.0;
+                description = "ARC checks success";
+                groups [
+                    "arc",
+                ]
+            }
+            ARC_REJECT {
+                weight = 1.0;
+                description = "ARC checks failed";
+                groups [
+                    "arc",
+                ]
+            }
+            ARC_INVALID {
+                weight = 0.500000;
+                description = "ARC structure invalid";
+                groups [
+                    "arc",
+                ]
+            }
+            ARC_DNSFAIL {
+                weight = 0.0;
+                description = "ARC DNS error";
+                groups [
+                    "arc",
+                ]
+            }
+            ARC_NA {
+                weight = 0.0;
+                description = "ARC signature absent";
+                groups [
+                    "arc",
+                ]
+            }
+        }
+    }
+}
+group {
+    whitelist {
+        description = "White lists group";
+        max_score = 10.0;
+        symbols {
+            WHITELIST_SPF {
+                weight = -1.0;
+                description = "Mail comes from the whitelisted domain and has a valid SPF policy";
+                groups [
+                    "spf",
+                ]
+            }
+            BLACKLIST_SPF {
+                weight = 1.0;
+                description = "Mail comes from the whitelisted domain and has no valid SPF policy";
+                groups [
+                    "spf",
+                ]
+            }
+            WHITELIST_DKIM {
+                weight = -1.0;
+                description = "Mail comes from the whitelisted domain and has a valid DKIM signature";
+                groups [
+                    "dkim",
+                ]
+            }
+            BLACKLIST_DKIM {
+                weight = 2.0;
+                description = "Mail comes from the whitelisted domain and has non-valid DKIM signature";
+                groups [
+                    "dkim",
+                ]
+            }
+            WHITELIST_SPF_DKIM {
+                weight = -3.0;
+                description = "Mail comes from the whitelisted domain and has valid SPF and DKIM policies";
+                groups [
+                    "spf",
+                    "dkim",
+                ]
+            }
+            BLACKLIST_SPF_DKIM {
+                weight = 3.0;
+                description = "Mail comes from the whitelisted domain and has no valid SPF policy or a bad DKIM signature";
+                groups [
+                    "spf",
+                    "dkim",
+                ]
+            }
+            WHITELIST_DMARC {
+                weight = -7.0;
+                description = "Mail comes from the whitelisted domain and has valid DMARC and DKIM policies";
+                groups [
+                    "dmarc",
+                    "spf",
+                    "dkim",
+                ]
+            }
+            BLACKLIST_DMARC {
+                weight = 6.0;
+                description = "Mail comes from the whitelisted domain and has failed DMARC and DKIM policies";
+                groups [
+                    "dmarc",
+                    "spf",
+                    "dkim",
+                ]
+            }
+        }
+    }
+}
+group {
+    surbl {
+        description = "URL DNS lists";
+        max_score = 12.500000;
+        symbols {
+            SURBL_BLOCKED {
+                weight = 0.0;
+                description = "SURBL: query blocked by policy/overusage";
+                one_shot = true;
+                groups [
+                    "surblorg",
+                    "blocked",
+                ]
+            }
+            PH_SURBL_MULTI {
+                weight = 7.500000;
+                description = "A domain in the message is listed in SURBL as phishing";
+                one_shot = true;
+                groups [
+                    "surblorg",
+                    "phishing",
+                ]
+            }
+            MW_SURBL_MULTI {
+                weight = 7.500000;
+                description = "A domain in the message is listed in SURBL as malware";
+                one_shot = true;
+                groups [
+                    "surblorg",
+                ]
+            }
+            ABUSE_SURBL {
+                weight = 5.0;
+                description = "A domain in the message is listed in SURBL as abused";
+                one_shot = true;
+                groups [
+                    "surblorg",
+                ]
+            }
+            CRACKED_SURBL {
+                weight = 5.0;
+                description = "A domain in the message is listed in SURBL as cracked";
+                one_shot = true;
+                groups [
+                    "surblorg",
+                ]
+            }
+            CT_SURBL {
+                weight = 0.0;
+                description = "A domain in the message is listed in SURBL as a clicktracker";
+                one_shot = true;
+                groups [
+                    "surblorg",
+                ]
+            }
+            DM_SURBL {
+                weight = 0.0;
+                description = "A domain in the message is listed in SURBL as belonging to a disposable email service";
+                one_shot = true;
+                groups [
+                    "surblorg",
+                ]
+            }
+            RSPAMD_URIBL {
+                weight = 4.500000;
+                description = "Rspamd uribl, bl.rspamd.com";
+                one_shot = true;
+                groups [
+                    "rspamdbl",
+                ]
+            }
+            RSPAMD_EMAILBL {
+                weight = 2.500000;
+                description = "Rspamd emailbl, bl.rspamd.com";
+                one_shot = true;
+                groups [
+                    "rspamdbl",
+                ]
+            }
+            MSBL_EBL {
+                weight = 7.500000;
+                description = "MSBL emailbl (https://www.msbl.org/)";
+                one_shot = true;
+                groups [
+                    "ebl",
+                ]
+            }
+            MSBL_EBL_GREY {
+                weight = 0.500000;
+                description = "MSBL emailbl grey list (https://www.msbl.org/)";
+                one_shot = true;
+                groups [
+                    "ebl",
+                ]
+            }
+            SEM_URIBL_UNKNOWN {
+                weight = 0.0;
+                description = "Unrecognised result from Spameatingmonkey URIBL";
+                one_shot = true;
+                groups [
+                    "sem",
+                ]
+            }
+            SEM_URIBL {
+                weight = 3.500000;
+                description = "A domain in the message is listed in Spameatingmonkey URIBL";
+                one_shot = true;
+                groups [
+                    "sem",
+                ]
+            }
+            SEM_URIBL_FRESH15_UNKNOWN {
+                weight = 0.0;
+                description = "Unrecognised result from Spameatingmonkey Fresh15 URIBL";
+                one_shot = true;
+                groups [
+                    "sem",
+                ]
+            }
+            SEM_URIBL_FRESH15 {
+                weight = 3.0;
+                description = "A domain in the message is listed in Spameatingmonkey Fresh15 URIBL (registered in the past 15 days, .AERO,.BIZ,.COM,.INFO,.NAME,.NET,.PRO,.SK,.TEL,.US only)";
+                one_shot = true;
+                groups [
+                    "sem",
+                ]
+            }
+            DBL {
+                weight = 0.0;
+                description = "Unrecognised result from Spamhaus DBL";
+                one_shot = true;
+                groups [
+                    "spamhaus",
+                ]
+            }
+            DBL_SPAM {
+                weight = 6.500000;
+                description = "A domain in the message is listed in Spamhaus DBL as spam";
+                one_shot = true;
+                groups [
+                    "spamhaus",
+                ]
+            }
+            DBL_PHISH {
+                weight = 7.500000;
+                description = "A domain in the message is listed in Spamhaus DBL as phishing";
+                one_shot = true;
+                groups [
+                    "spamhaus",
+                ]
+            }
+            DBL_MALWARE {
+                weight = 7.500000;
+                description = "A domain in the message is listed in Spamhaus DBL as malware";
+                one_shot = true;
+                groups [
+                    "spamhaus",
+                ]
+            }
+            DBL_BOTNET {
+                weight = 7.500000;
+                description = "A domain in the message is listed in Spamhaus DBL as botnet C&C";
+                one_shot = true;
+                groups [
+                    "spamhaus",
+                ]
+            }
+            DBL_ABUSE {
+                weight = 5.0;
+                description = "A domain in the message is listed in Spamhaus DBL as abused legit spam";
+                one_shot = true;
+                groups [
+                    "spamhaus",
+                ]
+            }
+            DBL_ABUSE_REDIR {
+                weight = 5.0;
+                description = "A domain in the message is listed in Spamhaus DBL as spammed redirector domain";
+                one_shot = true;
+                groups [
+                    "spamhaus",
+                ]
+            }
+            DBL_ABUSE_PHISH {
+                weight = 6.500000;
+                description = "A domain in the message is listed in Spamhaus DBL as abused legit phish";
+                one_shot = true;
+                groups [
+                    "spamhaus",
+                ]
+            }
+            DBL_ABUSE_MALWARE {
+                weight = 6.500000;
+                description = "A domain in the message is listed in Spamhaus DBL as abused legit malware";
+                one_shot = true;
+                groups [
+                    "spamhaus",
+                ]
+            }
+            DBL_ABUSE_BOTNET {
+                weight = 6.500000;
+                description = "A domain in the message is listed in Spamhaus DBL as abused legit botnet C&C";
+                one_shot = true;
+                groups [
+                    "spamhaus",
+                ]
+            }
+            DBL_PROHIBIT {
+                weight = 0.0;
+                description = "DBL uribl IP queries prohibited!";
+                one_shot = true;
+                groups [
+                    "spamhaus",
+                ]
+            }
+            DBL_BLOCKED_OPENRESOLVER {
+                weight = 0.0;
+                description = "You are querying Spamhaus from an open resolver, please see https://www.spamhaus.org/returnc/pub/";
+                one_shot = true;
+                groups [
+                    "spamhaus",
+                    "blocked",
+                ]
+            }
+            DBL_BLOCKED {
+                weight = 0.0;
+                description = "You are exceeding the query limit, please see https://www.spamhaus.org/returnc/vol/";
+                one_shot = true;
+                groups [
+                    "spamhaus",
+                    "blocked",
+                ]
+            }
+            URIBL_MULTI {
+                weight = 0.0;
+                description = "Unrecognised result from URIBL.com";
+                one_shot = true;
+                groups [
+                    "uribl",
+                ]
+            }
+            URIBL_BLOCKED {
+                weight = 0.0;
+                description = "URIBL.com: query refused, likely due to policy/overusage";
+                one_shot = true;
+                groups [
+                    "uribl",
+                    "blocked",
+                ]
+            }
+            URIBL_BLACK {
+                weight = 7.500000;
+                description = "A domain in the message is listed in URIBL.com black";
+                one_shot = true;
+                groups [
+                    "uribl",
+                ]
+            }
+            URIBL_RED {
+                weight = 0.500000;
+                description = "A domain in the message is listed in URIBL.com red";
+                one_shot = true;
+                groups [
+                    "uribl",
+                ]
+            }
+            URIBL_GREY {
+                weight = 2.500000;
+                description = "A domain in the message is listed in URIBL.com grey";
+                one_shot = true;
+                groups [
+                    "uribl",
+                ]
+            }
+            SPAMHAUS_ZEN_URIBL {
+                ignore = true;
+                weight = 0.0;
+                description = "Unrecognised result from Spamhaus ZEN URIBL";
+                one_shot = true;
+                groups [
+                    "spamhaus",
+                ]
+            }
+            URIBL_SBL {
+                ignore = true;
+                weight = 6.500000;
+                description = "A domain in the message body resolves to an IP listed in Spamhaus SBL";
+                one_shot = true;
+                groups [
+                    "spamhaus",
+                ]
+            }
+            URIBL_SBL_CSS {
+                ignore = true;
+                weight = 5.0;
+                description = "A domain in the message body resolves to an IP listed in Spamhaus CSS";
+                one_shot = true;
+                groups [
+                    "spamhaus",
+                ]
+            }
+            URIBL_XBL {
+                ignore = true;
+                weight = 3.0;
+                description = "A domain in the message body resolves to an IP listed in Spamhaus XBL";
+                one_shot = true;
+                groups [
+                    "spamhaus",
+                ]
+            }
+            URIBL_PBL {
+                ignore = true;
+                weight = 0.010000;
+                description = "A domain in the message body resolves to an IP listed in Spamhaus PBL";
+                one_shot = true;
+                groups [
+                    "spamhaus",
+                ]
+            }
+            URIBL_DROP {
+                ignore = true;
+                weight = 5.0;
+                description = "A domain in the message body resolves to an IP listed in Spamhaus DROP";
+                one_shot = true;
+                groups [
+                    "spamhaus",
+                ]
+            }
+        }
+    }
+}
+group {
+    phishing {
+        description = "Phishing in emails";
+        max_score = 10.0;
+        symbols {
+            PHISHING {
+                weight = 4.0;
+                description = "Phished URL";
+                one_shot = true;
+            }
+            PHISHED_EXCLUDED {
+                weight = 0.0;
+                description = "Phished URL found in exclusions list";
+            }
+            PHISHED_OPENPHISH {
+                weight = 7.0;
+                description = "Phished URL found in openphish.com";
+            }
+            PHISHED_PHISHTANK {
+                weight = 7.0;
+                description = "Phished URL found in phishtank.com";
+            }
+            PHISHED_GENERIC_SERVICE {
+                weight = 0.0;
+                description = "Phished URL found in generic service";
+            }
+            HACKED_WP_PHISHING {
+                weight = 4.500000;
+                description = "Phish message sent by hacked Wordpress instance";
+            }
+            REDIRECTOR_FALSE {
+                weight = 0.0;
+                description = "Phishing exclusion symbol for known redirectors";
+            }
+            URL_REDIRECTOR_NESTED {
+                weight = 1.0;
+                description = "URL redirector nested limit has been reached";
+                one_shot = true;
+            }
+            PHISHED_WHITELISTED {
+                weight = 0.0;
+                description = "Phishing exclusion symbol for known exceptions";
+            }
+        }
+    }
+}
+group {
+    url {
+        description = "Suspicious URL checks";
+        max_score = 9.0;
+        symbols {
+            URL_USER_PASSWORD {
+                weight = 2.0;
+                description = "URL contains user field";
+                one_shot = false;
+            }
+            URL_USER_LONG {
+                weight = 3.0;
+                description = "URL user field is long (>128 chars)";
+                one_shot = false;
+            }
+            URL_USER_VERY_LONG {
+                weight = 5.0;
+                description = "URL user field is very long (>256 chars)";
+                one_shot = false;
+            }
+            URL_NUMERIC_IP {
+                weight = 1.500000;
+                description = "URL uses numeric IP address";
+                one_shot = false;
+            }
+            URL_NUMERIC_IP_USER {
+                weight = 4.0;
+                description = "URL uses numeric IP with user field";
+                one_shot = false;
+            }
+            URL_NUMERIC_PRIVATE_IP {
+                weight = 0.500000;
+                description = "URL uses private IP range";
+                one_shot = false;
+            }
+            URL_NO_TLD {
+                weight = 2.0;
+                description = "URL has no TLD";
+                one_shot = false;
+            }
+            URL_SUSPICIOUS_TLD {
+                weight = 3.0;
+                description = "URL uses suspicious TLD";
+                one_shot = false;
+            }
+            URL_BAD_UNICODE {
+                weight = 3.0;
+                description = "URL contains invalid Unicode";
+                one_shot = false;
+            }
+            URL_HOMOGRAPH_ATTACK {
+                weight = 5.0;
+                description = "URL uses homograph attack (mixed scripts)";
+                one_shot = false;
+            }
+            URL_RTL_OVERRIDE {
+                weight = 6.0;
+                description = "URL uses RTL override character";
+                one_shot = false;
+            }
+            URL_ZERO_WIDTH_SPACES {
+                weight = 7.0;
+                description = "URL contains zero-width spaces";
+                one_shot = false;
+            }
+            URL_MULTIPLE_AT_SIGNS {
+                weight = 3.0;
+                description = "URL has multiple @ signs";
+                one_shot = false;
+            }
+            URL_BACKSLASH_PATH {
+                weight = 2.0;
+                description = "URL uses backslashes";
+                one_shot = false;
+            }
+            URL_EXCESSIVE_DOTS {
+                weight = 2.0;
+                description = "URL has excessive dots in hostname";
+                one_shot = false;
+            }
+            URL_VERY_LONG {
+                weight = 1.500000;
+                description = "URL is very long";
+                one_shot = false;
+            }
+        }
+    }
+}
+group {
+    hfilter {
+        description = "SMTP envelope filter";
+        symbols {
+            HFILTER_HELO_BAREIP {
+                weight = 3.0;
+                description = "Helo host is bare ip";
+            }
+            HFILTER_HELO_BADIP {
+                weight = 4.500000;
+                description = "Helo host is very bad ip";
+            }
+            HFILTER_HELO_1 {
+                weight = 0.500000;
+                description = "Helo host checks (very low)";
+            }
+            HFILTER_HELO_2 {
+                weight = 1.0;
+                description = "Helo host checks (low)";
+            }
+            HFILTER_HELO_3 {
+                weight = 2.0;
+                description = "Helo host checks (medium)";
+            }
+            HFILTER_HELO_4 {
+                weight = 2.500000;
+                description = "Helo host checks (hard)";
+            }
+            HFILTER_HELO_5 {
+                weight = 3.0;
+                description = "Helo host checks (very hard)";
+            }
+            HFILTER_HOSTNAME_1 {
+                weight = 0.500000;
+                description = "Hostname checks (very low)";
+            }
+            HFILTER_HOSTNAME_2 {
+                weight = 1.0;
+                description = "Hostname checks (low)";
+            }
+            HFILTER_HOSTNAME_3 {
+                weight = 2.0;
+                description = "Hostname checks (medium)";
+            }
+            HFILTER_HOSTNAME_4 {
+                weight = 2.500000;
+                description = "Hostname checks (hard)";
+            }
+            HFILTER_HOSTNAME_5 {
+                weight = 3.0;
+                description = "Hostname checks (very hard)";
+            }
+            HFILTER_HELO_NORESOLVE_MX {
+                weight = 0.200000;
+                description = "MX found in Helo and no resolve";
+            }
+            HFILTER_HELO_NORES_A_OR_MX {
+                weight = 0.300000;
+                description = "Helo no resolve to A or MX";
+            }
+            HFILTER_HELO_IP_A {
+                weight = 1.0;
+                description = "Helo A IP != hostname IP";
+            }
+            HFILTER_HELO_NOT_FQDN {
+                weight = 2.0;
+                description = "Helo not FQDN";
+            }
+            HFILTER_FROMHOST_NORESOLVE_MX {
+                weight = 0.500000;
+                description = "MX found in FROM host and no resolve";
+            }
+            HFILTER_FROMHOST_NORES_A_OR_MX {
+                weight = 1.500000;
+                description = "FROM host no resolve to A or MX";
+            }
+            HFILTER_FROMHOST_NOT_FQDN {
+                weight = 3.0;
+                description = "FROM host not FQDN";
+            }
+            HFILTER_FROM_BOUNCE {
+                weight = 0.0;
+                description = "Bounce message";
+            }
+            HFILTER_HOSTNAME_UNKNOWN {
+                weight = 2.500000;
+                description = "Unknown client hostname (PTR or FCrDNS verification failed)";
+            }
+            HFILTER_RCPT_BOUNCEMOREONE {
+                weight = 1.500000;
+                description = "Message from bounce and over 1 recipient";
+            }
+            HFILTER_URL_ONLY {
+                weight = 2.200000;
+                description = "URL only in body";
+            }
+            HFILTER_URL_ONELINE {
+                weight = 2.500000;
+                description = "One line URL and text in body";
+            }
+            RDNS_NONE {
+                weight = 2.0;
+                description = "Cannot resolve reverse DNS for sender's IP";
+            }
+            RDNS_DNSFAIL {
+                weight = 0.0;
+                description = "PTR verification DNS error";
+            }
+        }
+    }
+}
+group {
+    mime_types {
+        description = "Mime attachments rules";
+        max_score = 10.0;
+        symbols {
+            MIME_GOOD {
+                weight = -0.100000;
+                description = "Known content-type";
+                one_shot = true;
+            }
+            MIME_BAD {
+                weight = 1.0;
+                description = "Known bad content-type";
+                one_shot = true;
+            }
+            MIME_UNKNOWN {
+                weight = 0.100000;
+                description = "Missing or unknown content-type";
+                one_shot = true;
+            }
+            MIME_BAD_ATTACHMENT {
+                weight = 4.0;
+                description = "Invalid attachment mime type";
+                one_shot = true;
+            }
+            MIME_ENCRYPTED_ARCHIVE {
+                weight = 2.0;
+                description = "Encrypted archive in a message";
+                one_shot = true;
+            }
+            MIME_OBFUSCATED_ARCHIVE {
+                weight = 2.0;
+                description = "Archive has files with clear obfuscation signs";
+                one_shot = true;
+            }
+            MIME_EXE_IN_GEN_SPLIT_RAR {
+                weight = 5.0;
+                description = "EXE file in RAR archive with generic split extension (e.g. .001)";
+                one_shot = true;
+            }
+            MIME_ARCHIVE_IN_ARCHIVE {
+                weight = 5.0;
+                description = "Archive within another archive";
+                one_shot = true;
+            }
+            MIME_DOUBLE_BAD_EXTENSION {
+                weight = 3.0;
+                description = "Bad extension cloaking";
+                one_shot = true;
+            }
+            MIME_BAD_EXTENSION {
+                weight = 2.0;
+                description = "Bad extension";
+                one_shot = true;
+            }
+            MIME_BAD_UNICODE {
+                weight = 2.0;
+                description = "Filename with known obscured unicode characters";
+                one_shot = true;
+            }
+        }
+    }
+}
+group {
+    excessqp {
+        max_score = 2.400000;
+    }
+}
+group {
+    excessb64 {
+        max_score = 3.0;
+    }
+}
+group {
+    neural {}
+}
+group {
+    antivirus {}
+}
+group {
+    external_services {}
+}
+group {
+    content {
+        description = "Content rules";
+        symbols {
+            PDF_ENCRYPTED {
+                weight = 0.300000;
+                description = "There is an encrypted PDF in the message";
+                one_shot = true;
+            }
+            PDF_JAVASCRIPT {
+                weight = 0.100000;
+                description = "There is an PDF with JavaScript in the message";
+                one_shot = true;
+            }
+            PDF_SUSPICIOUS {
+                weight = 4.500000;
+                description = "There is an PDF with suspicious properties in the message";
+                one_shot = true;
+            }
+            PDF_LONG_TRAILER {
+                weight = 0.200000;
+                description = "There is an PDF with a long trailer in the message";
+                one_shot = true;
+            }
+            PDF_MANY_OBJECTS {
+                weight = 0;
+                description = "There is a PDF with too many objects in the message";
+                one_shot = true;
+            }
+            PDF_TIMEOUT {
+                weight = 0;
+                description = "There is a PDF in the message that caused timeout in processing";
+                one_shot = true;
+            }
+        }
+    }
+}
+composites {
+    SHORT_PART_BAD_HEADERS {
+        expression = "MISSING_ESSENTIAL_HEADERS & SINGLE_SHORT_PART";
+        group = "blankspam";
+        policy = "leave";
+        score = 7.0;
+    }
+    FORGED_RECIPIENTS_MAILLIST {
+        expression = "FORGED_RECIPIENTS & -MAILLIST";
+    }
+    FORGED_SENDER_MAILLIST {
+        expression = "FORGED_SENDER & -MAILLIST";
+    }
+    FORGED_SENDER_FORWARDING {
+        expression = "FORGED_SENDER & g:forwarding";
+        description = "Forged sender, but message is forwarded";
+        policy = "remove_weight";
+    }
+    SPF_FAIL_FORWARDING {
+        expression = "g:forwarding & (R_SPF_SOFTFAIL | R_SPF_FAIL)";
+        policy = "remove_weight";
+    }
+    DMARC_POLICY_ALLOW_WITH_FAILURES {
+        expression = "DMARC_POLICY_ALLOW & (R_SPF_SOFTFAIL | R_SPF_FAIL | R_DKIM_REJECT)";
+        policy = "remove_weight";
+    }
+    FORGED_RECIPIENTS_FORWARDING {
+        expression = "FORGED_RECIPIENTS & g:forwarding";
+        policy = "remove_weight";
+    }
+    FORGED_SENDER_VERP_SRS {
+        expression = "FORGED_SENDER & (ENVFROM_PRVS | ENVFROM_VERP)";
+    }
+    FORGED_MUA_MAILLIST {
+        expression = "g:mua & -MAILLIST";
+    }
+    AUTH_NA {
+        expression = "R_DKIM_NA & R_SPF_NA & DMARC_NA & ARC_NA";
+        score = 1.0;
+        policy = "remove_weight";
+        description = "Authenticating message via SPF/DKIM/DMARC/ARC not available";
+    }
+    AUTH_NA_OR_FAIL {
+        expression = "!(R_DKIM_NA & R_SPF_NA & DMARC_NA & ARC_NA) & (R_DKIM_NA | R_DKIM_TEMPFAIL | R_DKIM_PERMFAIL) & (R_SPF_NA | R_SPF_DNSFAIL) & DMARC_NA & (ARC_NA | ARC_DNSFAIL)";
+        score = 1.0;
+        policy = "remove_weight";
+        description = "No authenticating method SPF/DKIM/DMARC/ARC was successful";
+    }
+    BOUNCE_NO_AUTH {
+        expression = "(AUTH_NA | AUTH_NA_OR_FAIL) & (BOUNCE | SUBJ_BOUNCE_WORDS)";
+        score = 1.0;
+    }
+    DKIM_MIXED {
+        expression = "-R_DKIM_ALLOW & (R_DKIM_TEMPFAIL | R_DKIM_PERMFAIL | R_DKIM_REJECT)";
+        policy = "remove_weight";
+    }
+    APPLE_MAILER_COMMON {
+        description = "Message was sent by 'Apple Mail' and has common symbols in place";
+        expression = "APPLE_MAILER & MV_CASE";
+    }
+    APPLE_IOS_MAILER_COMMON {
+        description = "Message was sent by 'Apple iOS Mail' and has common symbols in place";
+        expression = "APPLE_IOS_MAILER & (MV_CASE | MIME_MA_MISSING_TEXT)";
+    }
+    HACKED_WP_PHISHING {
+        expression = "(HAS_X_POS | HAS_PHPMAILER_SIG) & HAS_WP_URI & (PHISHING | CRACKED_SURBL | PH_SURBL_MULTI | DBL_PHISH | DBL_ABUSE_PHISH | URIBL_BLACK | PHISHED_OPENPHISH | PHISHED_PHISHTANK)";
+        description = "Phish message sent by hacked Wordpress instance";
+        policy = "leave";
+        group = "compromised_hosts";
+    }
+    COMPROMISED_ACCT_BULK {
+        expression = "(HAS_XOIP | RCVD_FROM_SMTP_AUTH) & DCC_BULK";
+        description = "Likely to be from a compromised account";
+        score = 3.0;
+        policy = "leave";
+        group = "compromised_hosts";
+    }
+    UNDISC_RCPTS_BULK {
+        expression = "DCC_BULK & (MISSING_TO | R_UNDISC_RCPT)";
+        description = "Missing or undisclosed recipients with a bulk signature";
+        score = 3.0;
+        policy = "leave";
+    }
+    RCVD_UNAUTH_PBL {
+        expression = "RECEIVED_SPAMHAUS_PBL & !RCVD_VIA_SMTP_AUTH";
+        description = "Relayed through Spamhaus PBL IP without sufficient authentication (possibly indicating an open relay)";
+        score = 2.0;
+        policy = "leave";
+    }
+    RCVD_DKIM_ARC_DNSWL_MED {
+        expression = "(R_DKIM_ALLOW | ARC_ALLOW) & RCVD_IN_DNSWL_MED";
+        description = "Sufficiently DKIM/ARC signed and received from IP with medium trust at DNSWL";
+        score = -0.500000;
+        policy = "leave";
+    }
+    RCVD_DKIM_ARC_DNSWL_HI {
+        expression = "(R_DKIM_ALLOW | ARC_ALLOW) & RCVD_IN_DNSWL_HI";
+        description = "Sufficiently DKIM/ARC signed and received from IP with high trust at DNSWL";
+        score = -1.0;
+        policy = "leave";
+    }
+    AUTOGEN_PHP_SPAMMY {
+        expression = "(HAS_X_POS | HAS_PHPMAILER_SIG | HAS_X_PHP_SCRIPT) & (SUBJECT_ENDS_QUESTION | SUBJECT_ENDS_EXCLAIM | MANY_INVISIBLE_PARTS)";
+        description = "Message was generated by PHP script and contains some spam indicators";
+        score = 1.0;
+        policy = "leave";
+    }
+    PHISH_EMOTION {
+        expression = "(PHISHING | DBL_PHISH | PHISHED_OPENPHISH | PHISHED_PHISHTANK) & (SUBJECT_ENDS_QUESTION | SUBJECT_ENDS_EXCLAIM)";
+        description = "Phish message with subject trying to address users emotion";
+        score = 1.0;
+        policy = "leave";
+    }
+    HAS_ANON_DOMAIN {
+        expression = "HAS_GUC_PROXY_URI | URIBL_RED | DBL_ABUSE_REDIR | HAS_ONION_URI";
+        description = "Contains one or more domains trying to disguise owner/destination";
+        score = 0.100000;
+        policy = "leave";
+    }
+    BAD_REP_POLICIES {
+        description = "Contains valid policies but are also marked by fuzzy/bayes/SURBL/RBL";
+        expression = "(~g-:policies) & (-g+:fuzzy | -g+:statistics | -g+:surbl | -g+:rbl)";
+        score = 0.100000;
+    }
+    VIOLATED_DIRECT_SPF {
+        description = "Has no Received (or no trusted received relays) and SPF policy fails or soft fails";
+        expression = "(R_SPF_FAIL | R_SPF_SOFTFAIL) & (RCVD_COUNT_ZERO | RCVD_NO_TLS_LAST)";
+        policy = "leave";
+        score = 3.500000;
+    }
+    IP_SCORE_FREEMAIL {
+        description = "Negate IP_SCORE when message comes from FreeMail";
+        expression = "FREEMAIL_FROM & SENDER_REP_SPAM";
+        score = 0.0;
+        policy = "remove_weight";
+    }
+    BROKEN_HEADERS_MAILLIST {
+        description = "Negate BROKEN_HEADERS when message comes via some mailing list";
+        expression = "BROKEN_HEADERS & -MAILLIST";
+        score = 0.0;
+        policy = "remove_weight";
+    }
+    LEAKED_PASSWORD_SCAM {
+        description = "Contains BTC wallet address and scam patterns";
+        expression = "BITCOIN_ADDR & (LEAKED_PASSWORD_SCAM_RE | R_MIXED_CHARSET | R_EMPTY_IMAGE)";
+        policy = "leave";
+        score = 7.0;
+        group = "scams";
+    }
+    FREEMAIL_AFF {
+        expression = "(FREEMAIL_FROM | FREEMAIL_ENVFROM | FREEMAIL_REPLYTO | FREEMAIL_MDN) & (TO_DN_RECIPIENTS | R_UNDISC_RCPT | CD_MM_BODY) & (INTRODUCTION | FROM_NAME_HAS_TITLE | FREEMAIL_REPLYTO_NEQ_FROM_DOM | SUBJECT_HAS_CURRENCY)";
+        score = 4.0;
+        policy = "leave";
+        description = "Message exhibits strong characteristics of advance fee fraud (AFF a/k/a '419' spam) involving freemail addresses";
+        group = "scams";
+    }
+    FREEMAIL_REPLYTO_NEQ_FROM {
+        expression = "FREEMAIL_REPLYTO & !REPLYTO_EQ_FROM & !REPLYTO_ADDR_EQ_FROM & !FREEMAIL_REPLYTO_NEQ_FROM_DOM";
+        score = 2.0;
+        policy = "leave";
+        description = "Reply-To is a Freemail address and it not match From header or SMTP From, also From is not another Freemail";
+    }
+    SUSPICIOUS_MDN {
+        expression = "(FREEMAIL_MDN | DISPOSABLE_MDN) & !(FREEMAIL_FROM | FREEMAIL_ENVFROM)";
+        score = 2.0;
+        policy = "leave";
+        description = "Message delivery notification should go to freemail or disposable e-mail, but message was not sent from a freemail address";
+        group = "scams";
+    }
+    REDIRECTOR_URL_ONLY {
+        expression = "HFILTER_URL_ONLY & REDIRECTOR_URL";
+        score = 1.0;
+        policy = "leave";
+        description = "Message only contains a redirector URL";
+    }
+    SUSPICIOUS_AUTH_ORIGIN {
+        expression = "(HAS_XOIP | RCVD_FROM_SMTP_AUTH) & (!RECEIVED_SPAMHAUS_PBL | RECEIVED_SPAMHAUS_XBL | RECEIVED_SPAMHAUS_SBL | RECEIVED_BLOCKLISTDE)";
+        score = 0.0;
+        policy = "leave";
+        description = "Message authenticated, but from a suspicios origin (potentially an injector)";
+    }
+    ABUSE_FROM_INJECTOR {
+        expression = "SUSPICIOUS_AUTH_ORIGIN & (RCVD_HELO_USER | FAKE_REPLY | HAS_IPFS_GATEWAY_URL | HTML_SHORT_LINK_IMG_1)";
+        score = 2.0;
+        policy = "leave";
+        description = "Message is sent from a suspicios origin and showing signs of abuse, likely spam injected in compromised account";
+        group = "compromised_hosts";
+    }
+    SUSPICIOUS_URL_IN_SUSPICIOUS_MESSAGE {
+        expression = "(REDIRECTOR_URL | HAS_ANON_DOMAIN | HAS_IPFS_GATEWAY_URL) & (-g+:fuzzy | -g+:statistics | -g+:surbl | -g+:rbl)";
+        score = 1.0;
+        policy = "leave";
+        description = "Message contains redirector, anonymous or IPFS gateway URL and is marked by fuzzy/bayes/SURBL/RBL";
+    }
+    MIME_BAD_EXT_IN_OBFUSCATED_ARCHIVE {
+        expression = "MIME_BAD_EXTENSION and MIME_OBFUSCATED_ARCHIVE";
+        score = 8.0;
+        policy = "leave";
+        description = "Attachment with bad extension and archive that has filename with clear obfuscation signs";
+    }
+    MIME_BAD_EXT_WITH_BAD_UNICODE {
+        expression = "MIME_BAD_EXTENSION and MIME_BAD_UNICODE";
+        score = 8.0;
+        policy = "leave";
+        description = "Attachment with bad extension and filename that has known obscured unicode characters";
+    }
+}
+classifier {
+    bayes {
+        tokenizer {
+            name = "osb";
+        }
+        cache {}
+        new_schema = true;
+        store_tokens = false;
+        signatures = false;
+        min_tokens = 11;
+        backend = "redis";
+        min_learns = 50;
+        statfile {
+            symbol = "BAYES_HAM";
+            spam = false;
+        }
+        statfile {
+            symbol = "BAYES_SPAM";
+            spam = true;
+        }
+        learn_condition = "return require('lua_bayes_learn').can_learn";
+        servers = "rspamd-compose-redis";
+    }
+}
+aliases {
+    max_recursion_depth = 10;
+    expand_multiple = true;
+    track_chain = false;
+    apply_to_mime = true;
+    apply_to_smtp = true;
+    enable_gmail_rules = true;
+    enable_plus_aliases = true;
+    symbol_local_inbound = "LOCAL_INBOUND";
+    symbol_local_outbound = "LOCAL_OUTBOUND";
+    symbol_internal_mail = "INTERNAL_MAIL";
+    symbol_alias_resolved = "ALIAS_RESOLVED";
+    symbol_tagged_from = "TAGGED_FROM";
+    symbol_tagged_rcpt = "TAGGED_RCPT";
+    score_local_inbound = 0.0;
+    score_local_outbound = 0.0;
+    score_internal_mail = 0.0;
+    score_alias_resolved = 0.0;
+    score_tagged_from = 0.0;
+    score_tagged_rcpt = 0.0;
+}
+antivirus {}
+arc {
+    allow_envfrom_empty = true;
+    allow_hdrfrom_mismatch = true;
+    allow_hdrfrom_multiple = false;
+    allow_username_mismatch = false;
+    selector = "arc";
+    sign_authenticated = false;
+    sign_inbound = true;
+    sign_local = false;
+    sign_symbol = "ARC_SIGNED";
+    try_fallback = true;
+    use_domain = "recipient";
+    use_esld = true;
+    use_redis = false;
+    key_prefix = "ARC_KEYS";
+}
+asn {
+    provider_type = "rspamd";
+    provider_info {
+        ip4 = "asn.rspamd.com";
+        ip6 = "asn6.rspamd.com";
+    }
+}
+aws_s3 {
+    s3_region = 'us-east-1';
+    s3_host = 's3.amazonaws.com';
+    enabled = false;
+}
+bayes_expiry {}
+bimi {
+    helper_timeout = 5.0;
+    helper_sync = true;
+    vmc_only = true;
+    redis_prefix = 'rs_bimi';
+    redis_min_expiry = 86400.0;
+    enabled = false;
+}
+chartable {
+    threshold = 0.300000;
+    symbol = "R_MIXED_CHARSET";
+}
+clickhouse {
+    limit = 1000;
+    timeout = 5;
+    ipmask = 19;
+    ipmask6 = 48;
+    full_urls = false;
+}
+contextal {
+    enabled = false;
+}
+dcc {
+    enabled = false;
+    socket = "/var/dcc/dccifd";
+    timeout = 2.0;
+}
+dkim {
+    dkim_cache_size = 2000;
+    dkim_cache_expire = 86400.0;
+    time_jitter = 21600.0;
+    trusted_only = false;
+    skip_multi = false;
+}
+dkim_signing {
+    allow_envfrom_empty = true;
+    allow_hdrfrom_mismatch = false;
+    allow_hdrfrom_multiple = false;
+    allow_username_mismatch = false;
+    selector = "dkim";
+    sign_authenticated = true;
+    sign_local = true;
+    symbol = "DKIM_SIGNED";
+    try_fallback = true;
+    use_domain = "header";
+    use_esld = true;
+    use_redis = false;
+    key_prefix = "DKIM_KEYS";
+}
+dmarc {}
+elastic {
+    enabled = false;
+    use_https = false;
+    periodic_interval = 5.0;
+    timeout = 5.0;
+    no_ssl_verify = false;
+    use_gzip = true;
+    use_keepalive = true;
+    version {
+        autodetect_enabled = true;
+        autodetect_max_fail = 30;
+        override {
+            name = "opensearch";
+            version = "2.17";
+        }
+    }
+    limits {
+        max_rows = 500;
+        max_interval = 60;
+        max_fail = 10;
+    }
+    index_template {
+        managed = true;
+        name = "rspamd";
+        priority = 0;
+        pattern = "%Y.%m.%d";
+        shards_count = 3;
+        replicas_count = 1;
+        refresh_interval = 5;
+        dynamic_keyword_ignore_above = 256;
+        headers_count_ignore_above = 5;
+        headers_text_ignore_above = 2048;
+        symbols_nested = false;
+        empty_value = "unknown";
+    }
+    index_policy {
+        enabled = true;
+        managed = true;
+        name = "rspamd";
+        hot {
+            index_priority = 100;
+        }
+        warm {
+            enabled = true;
+            after = "2d";
+            index_priority = 50;
+            migrate = true;
+            read_only = true;
+            change_replicas = false;
+            replicas_count = 1;
+            shrink = false;
+            shards_count = 1;
+            max_gb_per_shard = 0;
+            force_merge = false;
+            segments_count = 1;
+        }
+        cold {
+            enabled = true;
+            after = "14d";
+            index_priority = 0;
+            migrate = true;
+            read_only = true;
+            change_replicas = false;
+            replicas_count = 1;
+        }
+        delete {
+            enabled = true;
+            after = "30d";
+        }
+    }
+    collect_headers [
+        "From",
+        "To",
+        "Subject",
+        "Date",
+        "User-Agent",
+    ]
+    extra_collect_headers []
+    geoip {
+        enabled = true;
+        managed = true;
+        pipeline_name = "rspamd-geoip";
+    }
+}
+external_relay {
+    enabled = false;
+}
+external_services {
+    oletools {
+        patterns {}
+        mime_parts_filter_regex {
+            DOC2 = "application/msword";
+            DOC3 = "application/vnd.ms-word.*";
+            XLS = "application/vnd.ms-excel.*";
+            PPT = "application/vnd.ms-powerpoint.*";
+            GEN2 = "application/vnd.openxmlformats-officedocument.*";
+        }
+        mime_parts_filter_ext {
+            doc = "doc";
+            dot = "dot";
+            docx = "docx";
+            dotx = "dotx";
+            docm = "docm";
+            dotm = "dotm";
+            xls = "xls";
+            xlt = "xlt";
+            xla = "xla";
+            xlsx = "xlsx";
+            xltx = "xltx";
+            xlsm = "xlsm";
+            xltm = "xltm";
+            xlam = "xlam";
+            xlsb = "xlsb";
+            ppt = "ppt";
+            pot = "pot";
+            pps = "pps";
+            ppa = "ppa";
+            pptx = "pptx";
+            potx = "potx";
+            ppsx = "ppsx";
+            ppam = "ppam";
+            pptm = "pptm";
+            potm = "potm";
+            ppsm = "ppsm";
+        }
+        whitelist = "/etc/rspamd/antivirus.wl";
+    }
+    dcc {
+        max_size = 20000000;
+        patterns {}
+        whitelist = "/etc/rspamd/antivirus.wl";
+    }
+}
+force_actions {}
+forged_recipients {
+    symbol_sender = "FORGED_SENDER";
+    symbol_rcpt = "FORGED_RECIPIENTS";
+}
+fuzzy_check {
+    min_bytes = 1000;
+    timeout = 2.0;
+    retransmits = 1;
+    rule {
+        rspamd.com {
+            algorithm = "mumhash";
+            servers = "round-robin:fuzzy1.rspamd.com:11335,fuzzy2.rspamd.com:11335";
+            encryption_key = "icy63itbhhni8bq15ntp5n5symuixf73s1kpjh6skaq4e7nx5fiy";
+            symbol = "FUZZY_UNKNOWN";
+            mime_types [
+                "*",
+            ]
+            max_score = 20.0;
+            read_only = true;
+            skip_unknown = true;
+            short_text_direct_hash = true;
+            min_length = 64;
+            fuzzy_map {
+                FUZZY_DENIED {
+                    max_score = 20.0;
+                    flag = 1;
+                }
+                FUZZY_PROB {
+                    max_score = 10.0;
+                    flag = 2;
+                }
+                FUZZY_WHITE {
+                    max_score = 2.0;
+                    flag = 3;
+                }
+            }
+        }
+    }
+}
+gpt {
+    type = "openai";
+    model = "gpt-5-mini";
+    model_parameters {
+        gpt-5-mini {
+            max_completion_tokens = 1000;
+        }
+        gpt-5-nano {
+            max_completion_tokens = 1000;
+        }
+        gpt-4o-mini {
+            max_tokens = 1000;
+            temperature = 0.0;
+        }
+    }
+    timeout = 10.0;
+    enabled = false;
+    search_context {
+        enabled = false;
+    }
+}
+greylist {
+    whitelist_domains_url [
+        "/etc/rspamd/local.d/greylist-whitelist-domains.inc",
+        "/etc/rspamd/local.d/maps.d/greylist-whitelist-domains.inc",
+    ]
+    expire = 86400.0;
+    timeout = 300.0;
+    key_prefix = "rg";
+    max_data_len = 10000;
+    message = "Try again later";
+    action = "soft reject";
+    ipv4_mask = 19;
+    ipv6_mask = 64;
+}
+hfilter {
+    helo_enabled = true;
+    hostname_enabled = true;
+    url_enabled = true;
+    from_enabled = true;
+    rcpt_enabled = true;
+    mid_enabled = false;
+}
+history_redis {
+    key_prefix = "rs_history{{HOSTNAME}}{{COMPRESS}}";
+    nrows = 200;
+    compress = true;
+    subject_privacy = false;
+}
+http_headers {
+    enabled = false;
+}
+known_senders {
+    enabled = false;
+    domains = "https://maps.rspamd.com/freemail/free.txt.zst";
+    max_senders = 100000;
+    max_ttl = 2592000.0;
+    use_bloom = false;
+}
+maillist {
+    symbol = "MAILLIST";
+}
+metadata_exporter {
+    rules {}
+}
+metric_exporter {}
+mid {
+    source {
+        url [
+            "https://maps.rspamd.com/rspamd/mid.inc.zst",
+            "/etc/rspamd/local.d/maps.d/mid.inc",
+            "/etc/rspamd/local.d/mid.inc",
+            "fallback+file:///usr/share/rspamd/config/maps.d/mid.inc",
+        ]
+    }
+}
+milter_headers {
+    use []
+}
+mime_types {
+    file [
+        "https://maps.rspamd.com/rspamd/mime_types.inc.zst",
+        "/etc/rspamd/local.d/maps.d/mime_types.inc.local",
+        "/var/lib/rspamd/mime_types.inc.local",
+        "fallback+file:///usr/share/rspamd/config/maps.d/mime_types.inc",
+    ]
+    extension_map {
+        html = "text/html";
+        txt [
+            "message/disposition-notification",
+            "text/plain",
+            "text/rfc822-headers",
+        ]
+        pdf [
+            "application/octet-stream",
+            "application/pdf",
+            "application/x-pdf",
+        ]
+    }
+}
+multimap {
+    redirector {
+        type = "url";
+        filter = "tld";
+        map = "https://maps.rspamd.com/rspamd/redirectors.inc.zst";
+        symbol = "REDIRECTOR_URL";
+        description = "The presence of a redirector in the mail";
+        score = 0.0;
+        one_shot = true;
+    }
+    freemail_envfrom {
+        type = "from";
+        filter = "email:domain";
+        map = "https://maps.rspamd.com/freemail/free.txt.zst";
+        symbol = "FREEMAIL_ENVFROM";
+        description = "Envelope From is a Freemail address";
+        score = 0.0;
+    }
+    freemail_envrcpt {
+        type = "rcpt";
+        filter = "email:domain";
+        map = "https://maps.rspamd.com/freemail/free.txt.zst";
+        symbol = "FREEMAIL_ENVRCPT";
+        description = "Envelope Recipient is a Freemail address";
+        score = 0.0;
+        one_shot = true;
+    }
+    freemail_from {
+        type = "header";
+        header = "from";
+        filter = "email:domain";
+        map = "https://maps.rspamd.com/freemail/free.txt.zst";
+        symbol = "FREEMAIL_FROM";
+        description = "From is a Freemail address";
+        score = 0.0;
+    }
+    freemail_to {
+        type = "header";
+        header = "To";
+        filter = "email:domain";
+        map = "https://maps.rspamd.com/freemail/free.txt.zst";
+        symbol = "FREEMAIL_TO";
+        description = "To is a Freemail address";
+        score = 0.0;
+        one_shot = true;
+    }
+    freemail_cc {
+        type = "header";
+        header = "Cc";
+        filter = "email:domain";
+        map = "https://maps.rspamd.com/freemail/free.txt.zst";
+        symbol = "FREEMAIL_CC";
+        description = "To is a Freemail address";
+        score = 0.0;
+        one_shot = true;
+    }
+    freemail_replyto {
+        type = "header";
+        header = "Reply-To";
+        filter = "email:domain";
+        map = "https://maps.rspamd.com/freemail/free.txt.zst";
+        symbol = "FREEMAIL_REPLYTO";
+        description = "Reply-To is a Freemail address";
+        score = 0.0;
+    }
+    freemail_mdn {
+        type = "header";
+        header = "Disposition-Notification-To";
+        filter = "email:domain";
+        map = "https://maps.rspamd.com/freemail/free.txt.zst";
+        symbol = "FREEMAIL_MDN";
+        description = "Disposition-Notification-To is a Freemail address";
+        score = 0.0;
+    }
+    disposable_envfrom {
+        type = "from";
+        filter = "email:domain";
+        map = "https://maps.rspamd.com/freemail/disposable.txt.zst";
+        symbol = "DISPOSABLE_ENVFROM";
+        description = "Envelope From is a Disposable e-mail address";
+        score = 0.0;
+    }
+    disposable_envrcpt {
+        type = "rcpt";
+        filter = "email:domain";
+        map = "https://maps.rspamd.com/freemail/disposable.txt.zst";
+        symbol = "DISPOSABLE_ENVRCPT";
+        description = "Envelope Recipient is a Disposable e-mail address";
+        score = 0.0;
+        one_shot = true;
+    }
+    disposable_from {
+        type = "header";
+        header = "from";
+        filter = "email:domain";
+        map = "https://maps.rspamd.com/freemail/disposable.txt.zst";
+        symbol = "DISPOSABLE_FROM";
+        description = "From a Disposable e-mail address";
+        score = 0.0;
+    }
+    disposable_to {
+        type = "header";
+        header = "To";
+        filter = "email:domain";
+        map = "https://maps.rspamd.com/freemail/disposable.txt.zst";
+        symbol = "DISPOSABLE_TO";
+        description = "To a disposable e-mail address";
+        score = 0.0;
+        one_shot = true;
+    }
+    disposable_cc {
+        type = "header";
+        header = "Cc";
+        filter = "email:domain";
+        map = "https://maps.rspamd.com/freemail/disposable.txt.zst";
+        symbol = "DISPOSABLE_CC";
+        description = "To a disposable e-mail address";
+        score = 0.0;
+        one_shot = true;
+    }
+    disposable_replyto {
+        type = "header";
+        header = "Reply-To";
+        filter = "email:domain";
+        map = "https://maps.rspamd.com/freemail/disposable.txt.zst";
+        symbol = "DISPOSABLE_REPLYTO";
+        description = "Reply-To a disposable e-mail address";
+        score = 0.0;
+    }
+    disposable_mdn {
+        type = "header";
+        header = "Disposition-Notification-To";
+        filter = "email:domain";
+        map = "https://maps.rspamd.com/freemail/disposable.txt.zst";
+        symbol = "DISPOSABLE_MDN";
+        description = "Disposition-Notification-To is a disposable e-mail address";
+        score = 0.500000;
+    }
+}
+mx_check {
+    timeout = 1.0;
+    symbol_bad_mx = "MX_INVALID";
+    symbol_no_mx = "MX_MISSING";
+    symbol_good_mx = "MX_GOOD";
+    expire = 86400;
+    key_prefix = "rmx";
+    enabled = false;
+}
+neural {
+    train {
+        max_trains = 1000;
+        max_usages = 20;
+        learning_rate = 0.010000;
+        max_iterations = 25;
+    }
+    timeout = 20;
+}
+once_received {
+    good_host = "mail";
+    bad_host [
+        "static",
+        "dynamic",
+    ]
+    symbol_strict = "ONCE_RECEIVED_STRICT";
+    symbol = "ONCE_RECEIVED";
+    symbol_mx = "DIRECT_TO_MX";
+}
+p0f {
+    enabled = false;
+    socket = '/var/run/p0f.sock';
+    timeout = 5.0;
+    symbol = 'P0F';
+    patterns {
+        WINDOWS = '^Windows.*';
+    }
+    expire = 7200;
+    prefix = 'p0f';
+}
+phishing {
+    symbol = "PHISHING";
+    openphish_enabled = false;
+    openphish_premium = false;
+    openphish_map = "https://raw.githubusercontent.com/openphish/public_feed/refs/heads/main/feed.txt";
+    phishtank_enabled = true;
+    phishing_feed_exclusion_symbol = "PHISHED_EXCLUDED";
+    phishing_feed_exclusion_enabled = false;
+    phishing_feed_exclusion_map = "/etc/rspamd/local.d/maps.d/phishing_feed_exclusion.inc";
+    exceptions {
+        REDIRECTOR_FALSE [
+            "https://maps.rspamd.com/rspamd/redirectors.inc.zst",
+            "/etc/rspamd/local.d/maps.d/redirectors.inc",
+            "/etc/rspamd/local.d/redirectors.inc",
+            "fallback+file:///usr/share/rspamd/config/maps.d/redirectors.inc",
+        ]
+        PHISHED_WHITELISTED [
+            "glob;https://maps.rspamd.com/rspamd/phishing_whitelist.inc.zst",
+            "glob;/etc/rspamd/local.d/maps.d/phishing_whitelist.inc",
+            "glob;/etc/rspamd/local.d/phishing_whitelist.inc",
+        ]
+    }
+}
+ratelimit {
+    whitelisted_rcpts = "postmaster,mailer-daemon";
+}
+rbl {
+    default_exclude_users = true;
+    default_unknown = true;
+    url_whitelist [
+        "https://maps.rspamd.com/rspamd/surbl-whitelist.inc.zst",
+        "/etc/rspamd/local.d/maps.d/surbl-whitelist.inc.local",
+        "/var/lib/rspamd/surbl-whitelist.inc.local",
+        "fallback+file:///usr/share/rspamd/config/maps.d/surbl-whitelist.inc",
+    ]
+    disabled_rbl_suffixes_map = "https://maps.rspamd.com/rspamd/disabled_rbls.inc.zst";
+    attached_maps [
+        {
+            selector_alias = "surbl_hashbl_map";
+            description = "SURBL hashbl map";
+            url = "regexp;http://sa-update.surbl.org/rspamd/surbl-hashbl-map.inc";
+        }
+    ]
+    rbls {
+        spamhaus {
+            symbol = "SPAMHAUS";
+            rbl = "zen.spamhaus.org";
+            checks [
+                "from",
+                "received",
+            ]
+            symbols_prefixes {
+                received = "RECEIVED";
+                from = "RBL";
+            }
+            returncodes {
+                SPAMHAUS_SBL = "127.0.0.2";
+                SPAMHAUS_CSS = "127.0.0.3";
+                SPAMHAUS_XBL [
+                    "127.0.0.4",
+                    "127.0.0.5",
+                    "127.0.0.6",
+                    "127.0.0.7",
+                ]
+                SPAMHAUS_PBL [
+                    "127.0.0.10",
+                    "127.0.0.11",
+                ]
+                SPAMHAUS_DROP = "127.0.0.9";
+                SPAMHAUS_BLOCKED_OPENRESOLVER = "127.255.255.254";
+                SPAMHAUS_BLOCKED = "127.255.255.255";
+            }
+        }
+        mailspike {
+            symbol = "MAILSPIKE";
+            rbl = "rep.mailspike.net";
+            checks [
+                "from",
+            ]
+            is_whitelist = true;
+            whitelist_exception [
+                "MAILSPIKE",
+                "RWL_MAILSPIKE_GOOD",
+                "RWL_MAILSPIKE_NEUTRAL",
+                "RWL_MAILSPIKE_POSSIBLE",
+                "RBL_MAILSPIKE_WORST",
+                "RBL_MAILSPIKE_VERYBAD",
+                "RBL_MAILSPIKE_BAD",
+            ]
+            returncodes {
+                RBL_MAILSPIKE_WORST = "127.0.0.10";
+                RBL_MAILSPIKE_VERYBAD = "127.0.0.11";
+                RBL_MAILSPIKE_BAD = "127.0.0.12";
+                RWL_MAILSPIKE_NEUTRAL [
+                    "127.0.0.16",
+                    "127.0.0.15",
+                    "127.0.0.14",
+                    "127.0.0.13",
+                ]
+                RWL_MAILSPIKE_POSSIBLE = "127.0.0.17";
+                RWL_MAILSPIKE_GOOD = "127.0.0.18";
+                RWL_MAILSPIKE_VERYGOOD = "127.0.0.19";
+                RWL_MAILSPIKE_EXCELLENT = "127.0.0.20";
+            }
+        }
+        senderscore {
+            enabled = false;
+            symbol = "RBL_SENDERSCORE_UNKNOWN";
+            checks [
+                "from",
+            ]
+            rbl = "bl.score.senderscore.com";
+            returncodes {
+                RBL_SENDERSCORE_BOT = "127.0.0.1";
+                RBL_SENDERSCORE_NA = "127.0.0.2";
+                RBL_SENDERSCORE_NA_BOT = "127.0.0.3";
+                RBL_SENDERSCORE_PRST = "127.0.0.4";
+                RBL_SENDERSCORE_PRST_BOT = "127.0.0.5";
+                RBL_SENDERSCORE_PRST_NA = "127.0.0.6";
+                RBL_SENDERSCORE_PRST_NA_BOT = "127.0.0.7";
+                RBL_SENDERSCORE_SUS_ATT = "127.0.0.8";
+                RBL_SENDERSCORE_SUS_ATT_NA = "127.0.0.10";
+                RBL_SENDERSCORE_SUS_ATT_NA_BOT = "127.0.0.11";
+                RBL_SENDERSCORE_SUS_ATT_PRST_NA = "127.0.0.14";
+                RBL_SENDERSCORE_SUS_ATT_PRST_NA_BOT = "127.0.0.15";
+                RBL_SENDERSCORE_SCORE = "127.0.0.16";
+                RBL_SENDERSCORE_SCORE_NA = "127.0.0.18";
+                RBL_SENDERSCORE_SCORE_PRST = "127.0.0.20";
+                RBL_SENDERSCORE_SCORE_PRST_NA = "127.0.0.22";
+                RBL_SENDERSCORE_SCORE_SUS_ATT_NA = "127.0.0.26";
+                RBL_SENDERSCORE_BLOCKED = "127.255.255.255";
+            }
+        }
+        senderscore_reputation {
+            symbol = "RBL_SENDERSCORE_REPUT_UNKNOWN";
+            checks [
+                "from",
+            ]
+            rbl = "score.senderscore.com";
+            returncodes_matcher = "luapattern";
+            returncodes {
+                RBL_SENDERSCORE_REPUT_0 = "127%.0%.4%.%d";
+                RBL_SENDERSCORE_REPUT_1 = "127%.0%.4%.1%d";
+                RBL_SENDERSCORE_REPUT_2 = "127%.0%.4%.2%d";
+                RBL_SENDERSCORE_REPUT_3 = "127%.0%.4%.3%d";
+                RBL_SENDERSCORE_REPUT_4 = "127%.0%.4%.4%d";
+                RBL_SENDERSCORE_REPUT_5 = "127%.0%.4%.5%d";
+                RBL_SENDERSCORE_REPUT_6 = "127%.0%.4%.6%d";
+                RBL_SENDERSCORE_REPUT_7 = "127%.0%.4%.7%d";
+                RBL_SENDERSCORE_REPUT_8 = "127%.0%.4%.8%d";
+                RBL_SENDERSCORE_REPUT_9 [
+                    "127%.0%.4%.9%d",
+                    "127%.0%.4%.100",
+                ]
+                RBL_SENDERSCORE_REPUT_BLOCKED = "127%.255%.255%.255";
+            }
+        }
+        sem {
+            symbol = "RBL_SEM";
+            rbl = "bl.spameatingmonkey.net";
+            checks [
+                "from",
+            ]
+            ipv6 = false;
+        }
+        semIPv6 {
+            symbol = "RBL_SEM_IPV6";
+            rbl = "bl.ipv6.spameatingmonkey.net";
+            checks [
+                "from",
+            ]
+            ipv4 = false;
+            ipv6 = true;
+        }
+        dnswl {
+            symbol = "RCVD_IN_DNSWL";
+            rbl = "list.dnswl.org";
+            checks [
+                "from",
+                "received",
+            ]
+            ipv6 = true;
+            is_whitelist = true;
+            returncodes_matcher = "luapattern";
+            whitelist_exception = "RCVD_IN_DNSWL";
+            whitelist_exception = "RCVD_IN_DNSWL_NONE";
+            whitelist_exception = "RCVD_IN_DNSWL_LOW";
+            whitelist_exception = "DNSWL_BLOCKED";
+            returncodes {
+                RCVD_IN_DNSWL_NONE [
+                    "127%.0%.%d%.0",
+                    "127%.0%.[02-9]%d%.0",
+                    "127%.0%.1[1-9]%.0",
+                    "127%.0%.[12]%d%d%.0",
+                ]
+                RCVD_IN_DNSWL_LOW [
+                    "127%.0%.%d%.1",
+                    "127%.0%.[02-9]%d%.1",
+                    "127%.0%.1[1-9]%.1",
+                    "127%.0%.[12]%d%d%.1",
+                ]
+                RCVD_IN_DNSWL_MED [
+                    "127%.0%.%d%.2",
+                    "127%.0%.[02-9]%d%.2",
+                    "127%.0%.1[1-9]%.2",
+                    "127%.0%.[12]%d%d%.2",
+                ]
+                RCVD_IN_DNSWL_HI [
+                    "127%.0%.%d%.3",
+                    "127%.0%.[02-9]%d%.3",
+                    "127%.0%.1[1-9]%.3",
+                    "127%.0%.[12]%d%d%.3",
+                ]
+                DNSWL_BLOCKED [
+                    "127%.0%.0%.255",
+                    "127%.0%.10%.%d+",
+                ]
+            }
+        }
+        virusfree {
+            symbol = "RBL_VIRUSFREE_UNKNOWN";
+            rbl = "bip.virusfree.cz";
+            checks [
+                "from",
+            ]
+            ipv6 = true;
+            returncodes {
+                RBL_VIRUSFREE_BOTNET = "127.0.0.2";
+            }
+        }
+        blocklistde {
+            symbol = "BLOCKLISTDE";
+            rbl = "bl.blocklist.de";
+            checks [
+                "from",
+                "received",
+            ]
+            symbols_prefixes {
+                received = "RECEIVED";
+                from = "RBL";
+            }
+        }
+        dnswl_dwl {
+            symbol = "DWL_DNSWL";
+            rbl = "dwl.dnswl.org";
+            checks [
+                "dkim",
+            ]
+            ignore_whitelist = true;
+            unknown = false;
+            returncodes_matcher = "luapattern";
+            returncodes {
+                DWL_DNSWL_NONE [
+                    "127%.0%.%d%.0",
+                    "127%.0%.[02-9]%d%.0",
+                    "127%.0%.1[1-9]%.0",
+                    "127%.0%.[12]%d%d%.0",
+                ]
+                DWL_DNSWL_LOW [
+                    "127%.0%.%d%.1",
+                    "127%.0%.[02-9]%d%.1",
+                    "127%.0%.1[1-9]%.1",
+                    "127%.0%.[12]%d%d%.1",
+                ]
+                DWL_DNSWL_MED [
+                    "127%.0%.%d%.2",
+                    "127%.0%.[02-9]%d%.2",
+                    "127%.0%.1[1-9]%.2",
+                    "127%.0%.[12]%d%d%.2",
+                ]
+                DWL_DNSWL_HI [
+                    "127%.0%.%d%.3",
+                    "127%.0%.[02-9]%d%.3",
+                    "127%.0%.1[1-9]%.3",
+                    "127%.0%.[12]%d%d%.3",
+                ]
+                DWL_DNSWL_BLOCKED [
+                    "127%.0%.0%.255",
+                    "127%.0%.10%.%d+",
+                ]
+            }
+        }
+        RSPAMD_EMAILBL {
+            rbl = "email.rspamd.com";
+            checks [
+                "emails",
+                "replyto",
+            ]
+            hash = "blake2";
+            hash_len = 32;
+            hash_format = "base32";
+            ignore_whitelist = true;
+            ignore_url_whitelist = true;
+            ignore_defaults = true;
+            exclude_users = false;
+            emails_delimiter = ".";
+            emails_domainonly = false;
+            selector {
+                from_smtp = "from('smtp'):addr.lower_utf8";
+                from_mime = "from('mime'):addr.lower_utf8";
+            }
+            returncodes {
+                RSPAMD_EMAILBL = "127.0.0.2";
+            }
+        }
+        MSBL_EBL {
+            rbl = "ebl.msbl.org";
+            checks [
+                "emails",
+                "replyto",
+            ]
+            hash = "sha1";
+            ignore_whitelist = true;
+            ignore_url_whitelist = true;
+            ignore_defaults = true;
+            exclude_users = false;
+            emails_domainonly = false;
+            selector {
+                from_smtp = "from('smtp'):addr.lower_utf8";
+                from_mime = "from('mime'):addr.lower_utf8";
+            }
+            returncodes {
+                MSBL_EBL [
+                    "127.0.0.2",
+                    "127.0.0.3",
+                ]
+                MSBL_EBL_GREY [
+                    "127.0.1.2",
+                    "127.0.1.3",
+                ]
+            }
+        }
+        SURBL_MULTI {
+            rbl = "multi.surbl.org";
+            checks [
+                "emails",
+                "dkim",
+                "helo",
+                "rdns",
+                "replyto",
+                "urls",
+                "content_urls",
+            ]
+            ignore_defaults = true;
+            exclude_users = false;
+            url_full_hostname = true;
+            emails_domainonly = true;
+            selector {
+                from_smtp = "from('smtp'):domain";
+                from_mime = "from('mime'):domain";
+                mid = "header(Message-Id).regexp('@([^.]+.[^>]+)').last";
+            }
+            returnbits {
+                CRACKED_SURBL = 128;
+                ABUSE_SURBL = 64;
+                CT_SURBL = 32;
+                MW_SURBL_MULTI = 16;
+                PH_SURBL_MULTI = 8;
+                DM_SURBL = 4;
+                SURBL_BLOCKED = 1;
+            }
+        }
+        SURBL_HASHBL {
+            rbl = "hashbl.surbl.org";
+            selector = "specific_urls_filter_map('surbl_hashbl_map', {limit = 10}).apply_methods('get_host', 'get_path').join_tables('/')";
+            hash = "md5";
+            hash_len = 32;
+            random_monitored = true;
+            ignore_defaults = true;
+            returncodes_matcher = "luapattern";
+            returncodes {
+                SURBL_HASHBL_PHISH = "127.0.0.8";
+                SURBL_HASHBL_MALWARE = "127.0.0.16";
+                SURBL_HASHBL_ABUSE = "127.0.0.64";
+                SURBL_HASHBL_CRACKED = "127.0.0.128";
+                SURBL_HASHBL_EMAIL = "127.0.1.%d+";
+            }
+        }
+        URIBL_MULTI {
+            rbl = "multi.uribl.com";
+            checks [
+                "emails",
+                "dkim",
+                "helo",
+                "rdns",
+                "replyto",
+                "urls",
+                "content_urls",
+            ]
+            ignore_defaults = true;
+            exclude_users = false;
+            emails_domainonly = true;
+            selector {
+                from_smtp = "from('smtp'):domain";
+                from_mime = "from('mime'):domain";
+                mid = "header(Message-Id).regexp('@([^.]+.[^>]+)').last";
+            }
+            returnbits {
+                URIBL_BLOCKED = 1;
+                URIBL_BLACK = 2;
+                URIBL_GREY = 4;
+                URIBL_RED = 8;
+            }
+        }
+        RSPAMD_URIBL {
+            rbl = "uribl.rspamd.com";
+            checks [
+                "emails",
+                "dkim",
+                "urls",
+                "content_urls",
+            ]
+            hash = "blake2";
+            hash_len = 32;
+            hash_format = "base32";
+            ignore_defaults = true;
+            exclude_users = false;
+            emails_domainonly = true;
+            selector {
+                from_smtp = "from('smtp'):domain.lower_utf8";
+                from_mime = "from('mime'):domain.lower_utf8";
+                mid = "header(Message-Id).regexp('@([^.]+.[^>]+)').last.lower_utf8";
+            }
+            returncodes {
+                RSPAMD_URIBL [
+                    "127.0.0.2",
+                ]
+            }
+        }
+        DBL {
+            rbl = "dbl.spamhaus.org";
+            checks [
+                "emails",
+                "dkim",
+                "helo",
+                "rdns",
+                "replyto",
+                "urls",
+                "content_urls",
+            ]
+            no_ip = true;
+            ignore_defaults = true;
+            exclude_users = false;
+            emails_domainonly = true;
+            selector {
+                from_smtp = "from('smtp'):domain";
+                from_mime = "from('mime'):domain";
+                mid = "header(Message-Id).regexp('@([^.]+.[^>]+)').last";
+            }
+            returncodes {
+                DBL_SPAM = "127.0.1.2";
+                DBL_PHISH = "127.0.1.4";
+                DBL_MALWARE = "127.0.1.5";
+                DBL_BOTNET = "127.0.1.6";
+                DBL_ABUSE = "127.0.1.102";
+                DBL_ABUSE_REDIR = "127.0.1.103";
+                DBL_ABUSE_PHISH = "127.0.1.104";
+                DBL_ABUSE_MALWARE = "127.0.1.105";
+                DBL_ABUSE_BOTNET = "127.0.1.106";
+                DBL_PROHIBIT = "127.0.1.255";
+                DBL_BLOCKED_OPENRESOLVER = "127.255.255.254";
+                DBL_BLOCKED = "127.255.255.255";
+            }
+        }
+        SPAMHAUS_ZEN_URIBL {
+            enabled = false;
+            rbl = "zen.spamhaus.org";
+            checks [
+                "emails",
+            ]
+            resolve_ip = true;
+            returncodes {
+                URIBL_SBL = "127.0.0.2";
+                URIBL_SBL_CSS = "127.0.0.3";
+                URIBL_XBL [
+                    "127.0.0.4",
+                    "127.0.0.5",
+                    "127.0.0.6",
+                    "127.0.0.7",
+                ]
+                URIBL_PBL [
+                    "127.0.0.10",
+                    "127.0.0.11",
+                ]
+                URIBL_DROP = "127.0.0.9";
+            }
+        }
+        SEM_URIBL_UNKNOWN {
+            rbl = "uribl.spameatingmonkey.net";
+            checks [
+                "emails",
+                "dkim",
+                "urls",
+                "content_urls",
+            ]
+            no_ip = true;
+            ignore_defaults = true;
+            emails_domainonly = true;
+            selector {
+                from_smtp = "from('smtp'):domain";
+                from_mime = "from('mime'):domain";
+                mid = "header(Message-Id).regexp('@([^.]+.[^>]+)').last";
+            }
+            returnbits {
+                SEM_URIBL = 2;
+            }
+        }
+        SEM_URIBL_FRESH15_UNKNOWN {
+            rbl = "fresh15.spameatingmonkey.net";
+            checks [
+                "emails",
+                "dkim",
+                "urls",
+                "content_urls",
+            ]
+            no_ip = true;
+            ignore_defaults = true;
+            exclude_users = true;
+            emails_domainonly = true;
+            selector {
+                from_smtp = "from('smtp'):domain";
+                from_mime = "from('mime'):domain";
+                mid = "header(Message-Id).regexp('@([^.]+.[^>]+)').last";
+            }
+            returnbits {
+                SEM_URIBL_FRESH15 = 2;
+            }
+        }
+    }
+}
+redis {}
+regexp {
+    max_size = 1000000;
+    SPAM_FLAG {
+        score = 20;
+        score = 5;
+        group = "upstream_spam_filters";
+        re = "X-Spam-Flag=/^(?:yes|true)/Hi || X-Spam=/^(?:yes|true)/Hi || X-Spam-Status=/^(?:yes|true)/Hi";
+        description = "Message was already marked as spam";
+    }
+    HAS_XAW {
+        group = "compromised_hosts";
+        re = "header_exists('X-Authentication-Warning')";
+        description = "Has X-Authentication-Warning header";
+    }
+    CTE_CASE {
+        group = "headers";
+        score = 0.500000;
+        re = "Content-Transfer-Encoding=/^[78]B/X";
+        description = "[78]Bit .vs. [78]bit";
+    }
+    HAS_XOIP {
+        group = "headers";
+        score = 0;
+        re = "header_exists('X-Originating-IP')";
+        description = "Has X-Originating-IP header";
+    }
+    HAS_X_POS {
+        group = "compromised_hosts";
+        re = "header_exists('X-PHP-Originating-Script')";
+        description = "Has X-PHP-Originating-Script header";
+    }
+    KLMS_SPAM {
+        group = "upstream_spam_filters";
+        score = 5;
+        re = "X-KLMS-AntiSpam-Status=/^spam/H";
+        description = "Kaspersky Security for Mail Server says this message is spam";
+    }
+    CD_MM_BODY {
+        group = "headers";
+        score = 2;
+        re = "Content-Description=/^Mail message body$/Hi";
+        description = "Content-Description header reads \"Mail message body\", commonly seen in spam";
+    }
+    FAKE_REPLY {
+        group = "headers";
+        score = 1;
+        re = "Subject=/^(antw|atb|aw|bls|odp|res?|rif|sv|ynt)[. ]*:/i{header} & !(header_exists(In-Reply-To) | header_exists(References))";
+        description = "Fake reply";
+    }
+    FORGED_IMS {
+        group = "headers";
+        score = 3;
+        re = "X-Mailer=/^Internet Mail Service \\(5\\./{header} & !Received=/^by \\S+ with Internet Mail Service \\(5\\./{header}";
+        description = "Forged X-Mailer: Internet Mail Service";
+    }
+    HAS_WP_URI {
+        group = "compromised_hosts";
+        one_shot = true;
+        re = "/\\/wp-[^\\/]+\\//Ui";
+        description = "Contains WordPress URIs";
+    }
+    MISSING_TO {
+        score = 2;
+        mime_only = true;
+        description = "To header is missing";
+        re = "!raw_header_exists(To)";
+        group = "headers";
+    }
+    STRONGMAIL {
+        group = "headers";
+        score = 6;
+        re = "Received=/^from\\s+strongmail\\s+\\(\\[\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\]\\) by \\S+ \\(-\\); /mH";
+        description = "Sent via rogue \"strongmail\" MTA";
+    }
+    TRACKER_ID {
+        score = 3.840000;
+        mime_only = true;
+        description = "Spam string at the end of message to make statistics fault";
+        re = "/^[a-z0-9]{6,24}[-_a-z0-9]{12,36}[a-z0-9]{6,24}\\s*\\z/isPr";
+        group = "headers";
+    }
+    X_PHP_EVAL {
+        group = "compromised_hosts";
+        score = 4;
+        re = "X-PHP-Script=/eval\\(\\)'d code/H || X-PHP-Originating-Script=/eval\\(\\)'d code/H";
+        description = "Message sent using eval'd PHP";
+    }
+    MAILER_1C_8 {
+        group = "headers";
+        score = 0;
+        re = "X-Mailer=/^1C:Enterprise 8\\.[23]$/H";
+        description = "Sent with 1C:Enterprise 8";
+    }
+    MID_RHS_WWW {
+        group = "compromised_hosts";
+        score = 0.500000;
+        re = "Message-Id=/@www\\./Hi";
+        description = "Message-ID from www host";
+    }
+    MISSING_MID {
+        score = 2.500000;
+        mime_only = true;
+        description = "Message-ID header is missing";
+        re = "!header_exists(Message-Id)";
+        group = "headers";
+    }
+    APPLE_MAILER {
+        group = "headers";
+        score = 0;
+        re = "X-Mailer=/^Apple Mail \\((?:(?:Version )?[1-9]\\d{0,2}\\.\\d{1,3}|[1-9]\\d{0,2}\\.\\d{1,4}\\.\\d{1,4}\\.\\d{1,4})\\)/{header}";
+        description = "Sent with Apple Mail";
+    }
+    BITCOIN_ADDR {
+        group = "scams";
+        expression_flags [
+            "noopt",
+        ]
+        one_shot = true;
+        re_conditions {
+            "/\\b(?:(?:[a-zA-Z]\\w+:)|(?:bc1))?[qpzry9x8gf2tvdw0s3jn54khce6mua7l]{14,}\\b/AL{sa_body}" = "/usr/share/rspamd/rules/bitcoin.lua:213: attempt to perform arithmetic on local 'e' (a nil value)";
+            "/\\b[13LM][1-9A-Za-z]{25,34}\\b/AL{sa_body}" = "/usr/share/rspamd/rules/bitcoin.lua:191: attempt to perform arithmetic on local 'e' (a nil value)";
+        }
+        score = 0;
+        re = "(/\\b[13LM][1-9A-Za-z]{25,34}\\b/AL{sa_body}) + (/\\b(?:(?:[a-zA-Z]\\w+:)|(?:bc1))?[qpzry9x8gf2tvdw0s3jn54khce6mua7l]{14,}\\b/AL{sa_body}) > 0";
+        description = "Message has a valid bitcoin wallet address";
+    }
+    CC_EXCESS_QP {
+        group = "excessqp";
+        score = 1.200000;
+        re = "Cc=/\\=\\?\\S+\\?Q\\?/iX & !Cc=/[\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f-\\xff]/Hr";
+        description = "Cc header is unnecessarily encoded in quoted-printable";
+    }
+    HAS_DATA_URI {
+        one_shot = true;
+        group = "HTML";
+        re = "/data:[^\\/]+\\/[^; ]+;base64,/{sa_raw_body}i";
+        description = "Has Data URI encoding";
+    }
+    HAS_FILE_URL {
+        group = "url";
+        score = 2;
+        re = "/^file:\\/\\//{url}i";
+        description = "Contains file:// URL";
+    }
+    HAS_X_SOURCE {
+        group = "compromised_hosts";
+        re = "header_exists('X-Source') || header_exists('X-Source-Args') || header_exists('X-Source-Dir')";
+        description = "Has X-Source headers";
+    }
+    INTRODUCTION {
+        one_shot = true;
+        group = "scams";
+        score = 2;
+        re = "/\\b(?:my name is\\b|(?:i am|this is)\\s+(?:mr|mrs|ms|miss|master|sir|prof(?:essor)?|d(?:octo)?r|rev(?:erend)?)(?:\\.|\\b))/{sa_body}i";
+        description = "Sender introduces themselves";
+    }
+    OLD_X_MAILER {
+        group = "headers";
+        score = 2;
+        re = "X-Mailer=/^(?:Microsoft Outlook Express|QUALCOMM Windows Eudora (Pro )?Version [1-6]\\.|The Bat! \\(v[12]\\.|Microsoft Outlook IMO, Build 9\\.0\\.|Microsoft Outlook, Build 10\\.|i(Phone|Pad) Mail \\((?:[1-8][A-L]|12H|13E))/{header}";
+        description = "X-Mailer header has a very old MUA version";
+    }
+    TO_EXCESS_QP {
+        group = "excessqp";
+        score = 1.200000;
+        re = "To=/=\\?\\S+\\?Q\\?/iX & !To=/[\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f-\\xff]/Hr";
+        description = "To header is unnecessarily encoded in quoted-printable";
+    }
+    X_PHPOS_FAKE {
+        group = "headers";
+        score = 3;
+        re = "X-PHP-Originating-Script=/^\\d{7}:/Hi";
+        description = "Fake X-PHP-Originating-Script header";
+    }
+    CT_EXTRA_SEMI {
+        group = "headers";
+        score = 1;
+        re = "Content-Type=/;$/X";
+        description = "Content-Type header ends with a semi-colon";
+    }
+    DATA_URI_OBFU {
+        one_shot = true;
+        score = 2;
+        description = "Uses Data URI encoding to obfuscate plain or HTML in base64";
+        re = "/data:text\\/(?:plain|html);base64,/{sa_raw_body}i";
+        group = "HTML";
+    }
+    HAS_CD_HEADER {
+        group = "headers";
+        score = 0;
+        re = "header_exists(Content-Description)";
+        description = "Has Content-Description header";
+    }
+    HAS_ONION_URI {
+        group = "url";
+        score = 0;
+        re = "(/[a-z0-9]{16}\\.onion?/{url}i | /[a-z0-9]{56}\\.onion?/{url}i)";
+        description = "Contains .onion hidden service URI";
+    }
+    INVALID_MSGID {
+        group = "headers";
+        score = 1.700000;
+        re = "(header_exists(Message-Id)) & !((Message-Id=/^<?[^<>\\\\ \\t\\n\\r\\x0b\\x80-\\xff]+\\@[^<>\\\\ \\t\\n\\r\\x0b\\x80-\\xff]+>?\\s*$/H) | (Message-Id=/\\(.*\\)/H))";
+        description = "Message-ID header is incorrect";
+    }
+    MISSING_XM_UA {
+        group = "headers";
+        score = 0;
+        re = "!header_exists(X-Mailer) && !header_exists(User-Agent)";
+        description = "Message has neither X-Mailer nor User-Agent header";
+    }
+    R_UNDISC_RCPT {
+        score = 3;
+        mime_only = true;
+        description = "Recipients are absent or undisclosed";
+        re = "To=/^<?\"?undisclosed[- ]recipients?\\b.*:/i{header}";
+        group = "headers";
+    }
+    SORTED_RECIPS {
+        score = 3.500000;
+        mime_only = true;
+        description = "Recipients list seems to be sorted";
+        re = "is_recipients_sorted()";
+        group = "headers";
+    }
+    FROM_EXCESS_QP {
+        group = "excessqp";
+        score = 1.200000;
+        re = "From=/=\\?\\S+\\?Q\\?/iX & !From=/[\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f-\\xff]/Hr";
+        description = "From header is unnecessarily encoded in quoted-printable";
+    }
+    HAS_LIST_UNSUB {
+        group = "headers";
+        score = -0.010000;
+        re = "header_exists(List-Unsubscribe)";
+        description = "Has List-Unsubscribe header";
+    }
+    HAS_ORG_HEADER {
+        group = "headers";
+        score = 0;
+        re = "header_exists(Organization) || header_exists(Organisation)";
+        description = "Has Organization header";
+    }
+    MAIL_RU_MAILER {
+        group = "headers";
+        score = 0;
+        re = "(X-Mailer=/^Mail\\.Ru Mailer 1\\.0$/H) & (Received=/^(?:from \\[\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\] )?by e\\.mail\\.ru with HTTP;/mH)";
+        description = "Sent with Mail.Ru webmail";
+    }
+    MICROSOFT_SPAM {
+        group = "upstream_spam_filters";
+        score = 4;
+        re = "X-Forefront-Antispam-Report=/SFV:SPM/H";
+        description = "Microsoft says the message is spam";
+    }
+    MIME_HTML_ONLY {
+        group = "headers";
+        score = 0.200000;
+        re = "has_only_html_part()";
+        description = "Message has only an HTML part";
+    }
+    SUBJ_EXCESS_QP {
+        group = "excessqp";
+        score = 1.200000;
+        re = "Subject=/\\=\\?\\S+\\?Q\\?/iX & !Subject=/[\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f-\\xff]/Hr";
+        description = "Subject header is unnecessarily encoded in quoted-printable";
+    }
+    WP_COMPROMISED {
+        group = "compromised_hosts";
+        one_shot = true;
+        re = "/\\/wp-(?:content|includes)[^\\/]+\\//Ui";
+        description = "URL that is pointing to a compromised WordPress installation";
+    }
+    WWW_DOT_DOMAIN {
+        group = "compromised_hosts";
+        score = 0.500000;
+        re = "From=/@www\\./Hi || Sender=/@www\\./Hi || Reply-To=/@www\\./Hi || check_smtp_data('from',/@www\\./i)";
+        description = "From/Sender/Reply-To or Envelope is @www.domain.com";
+    }
+    FORGED_X_MAILER {
+        group = "headers";
+        score = 4.500000;
+        re = "X-Mailer=/^(?:X-Mailer: |(?:Mozilla )?Thunderbird \\d|eGroups Message Poster|i(?:Phone|Pad) Mail)/{header} && !X-Mailer=/^i(?:Phone|Pad) Mail \\(\\d{1,2}[A-Z]\\d{1,4}[a-z]?\\)/{header}";
+        description = "Forged X-Mailer header";
+    }
+    HAS_X_ANTIABUSE {
+        group = "compromised_hosts";
+        re = "header_exists('X-AntiAbuse')";
+        description = "Has X-AntiAbuse headers";
+    }
+    MISSING_MIMEOLE {
+        group = "headers";
+        score = 2;
+        re = "(header_exists(X-MSMail-Priority)) & !(header_exists(X-MimeOLE)) & !(X-Mailer=/SquirrelMail\\b/H) & !(X-Mailer=/^Microsoft (?:Office )?Outlook [12]\\d\\.0/) & !(header_exists(X-Android-Message-Id))";
+        description = "Mime-OLE is needed but absent (e.g. fake Outlook or fake Exchange)";
+    }
+    MISSING_SUBJECT {
+        score = 2;
+        group = "headers";
+        mime_only = true;
+        re = "!raw_header_exists(Subject)";
+        description = "Subject header is missing";
+    }
+    PHP_SCRIPT_ROOT {
+        group = "compromised_hosts";
+        score = 1;
+        re = "X-PHP-Originating-Script=/^0:/Hi";
+        description = "PHP Script executed by root UID";
+    }
+    PHP_XPS_PATTERN {
+        group = "compromised_hosts";
+        re = "X-PHP-Script=/^[^\\. ]+\\.[^\\.\\/ ]+\\/sendmail\\.php\\b/Hi";
+        description = "Message contains X-PHP-Script pattern";
+    }
+    PRECEDENCE_BULK {
+        group = "upstream_spam_filters";
+        score = 0;
+        re = "Precedence=/bulk/Hi";
+        description = "Message marked as bulk";
+    }
+    RATWARE_MS_HASH {
+        group = "headers";
+        score = 2;
+        re = "(Message-Id=/[0-9a-f]{4,}\\$[0-9a-f]{4,}\\$[0-9a-f]{4,}\\@\\S+/H) & !(X-MimeOLE=/^Produced By Microsoft MimeOLE/H) & !(Received=/with Microsoft Exchange Server/H)";
+        description = "Forged Exchange messages";
+    }
+    R_RCVD_SPAMBOTS {
+        score = 3;
+        mime_only = true;
+        description = "Spambots signatures in received headers";
+        re = "Received=/^from \\[\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\] by [-.\\w+]{5,255}; [SMTWF][a-z][a-z], [\\s\\d]?\\d [JFMAJSOND][a-z][a-z] \\d{4} \\d{2}:\\d{2}:\\d{2} [-+]\\d{4}$/mH";
+        group = "headers";
+    }
+    STOX_REPLY_TYPE {
+        group = "headers";
+        score = 1;
+        re = "Content-Type=/text\\/plain; .* reply-type=original/H";
+        description = "Reply-type in Content-Type header";
+    }
+    X_PHP_FORGED_0X {
+        group = "headers";
+        score = 4;
+        re = "X-PHP-Originating-Script=/^0\\d/X";
+        description = "X-PHP-Originating-Script header appears forged";
+    }
+    APPLE_IOS_MAILER {
+        group = "headers";
+        score = 0;
+        re = "X-Mailer=/^i(?:Phone|Pad) Mail \\(\\d{1,2}[A-Z]\\d{1,4}[a-z]?\\)/{header}";
+        description = "Sent with Apple iPhone/iPad Mail";
+    }
+    CC_EXCESS_BASE64 {
+        group = "excessb64";
+        score = 1.500000;
+        re = "Cc=/\\=\\?\\S+\\?B\\?/iX & !Cc=/[\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f-\\xff]/Hr";
+        description = "Cc header is unnecessarily encoded in base64";
+    }
+    HAS_GOOGLE_REDIR {
+        group = "url";
+        score = 1;
+        re = "/[\\.\\/]google\\.([a-z]{2,3}(|\\.[a-z]{2,3})|info|jobs)\\/(amp\\/s\\/|url\\?)/{url}i";
+        description = "Has google.com/url or alike Google redirection URL";
+    }
+    HAS_X_PHP_SCRIPT {
+        group = "compromised_hosts";
+        re = "header_exists('X-PHP-Script')";
+        description = "Has X-PHP-Script header";
+    }
+    TO_EXCESS_BASE64 {
+        group = "excessb64";
+        score = 1.500000;
+        re = "To=/=\\?\\S+\\?B\\?/iX & !To=/[\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f-\\xff]/Hr";
+        description = "To header is unnecessarily encoded in base64";
+    }
+    XAW_SERVICE_ACCT {
+        group = "compromised_hosts";
+        score = 1;
+        re = "X-Authentication-Warning=/\\b(?:www-data|anonymous|ftp|apache|nobody|guest|nginx|web|www) set sender to\\b/Hi";
+        description = "Message originally from a service account";
+    }
+    XM_UA_NO_VERSION {
+        group = "experimental";
+        score = 0.010000;
+        re = "(!X-Mailer=/https?:/H && !User-Agent=/https?:/H) && (X-Mailer=/^[^0-9]+$/H || User-Agent=/^[^0-9]+$/H) && !User-Agent=/^\\s*Mozilla Thunderbird/H";
+        description = "X-Mailer/User-Agent header has no version number";
+    }
+    YANDEX_RU_MAILER {
+        group = "headers";
+        score = 0;
+        re = "(X-Mailer=/^Yamail \\[ http:\\/\\/yandex\\.ru \\] 5\\.0$/H) & (Received=/^by web\\d{1,2}[a-z]\\.yandex\\.ru with HTTP;/mH)";
+        description = "Sent with Yandex webmail";
+    }
+    HAS_GUC_PROXY_URI {
+        group = "url";
+        score = 1;
+        re = "/[\\.\\/]googleusercontent\\.com\\/proxy/{url}i";
+        description = "Has googleusercontent.com proxy URL";
+    }
+    HAS_PHPMAILER_SIG {
+        group = "compromised_hosts";
+        re = "X-Mailer=/^PHPMailer /H || Content-Type=/boundary=\"b1_[0-9a-zA-Z]+\"/H";
+        description = "PHPMailer signature";
+    }
+    HIDDEN_SOURCE_OBJ {
+        group = "compromised_hosts";
+        score = 2;
+        re = "X-PHP-Script=/\\/\\..+/Hi || X-PHP-Originating-Script=/(?:^\\d+:|\\/)\\..+/Hi || X-Source-Args=/\\/\\..+/Hi";
+        description = "UNIX hidden file/directory in path";
+    }
+    REPLYTO_EXCESS_QP {
+        group = "excessqp";
+        score = 1.200000;
+        re = "Reply-To=/\\=\\?\\S+\\?Q\\?/iX & !Reply-To=/[\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f-\\xff]/Hr";
+        description = "Reply-To header is unnecessarily encoded in quoted-printable";
+    }
+    REPTO_QUOTE_YAHOO {
+        group = "headers";
+        score = 2;
+        re = "(Reply-To=/\\\".*\\\"\\s*\\</H) & ((From=/\\@yahoo\\.com\\b/iH) | (Message-Id=/\\@yahoo\\.com\\b/iH))";
+        description = "Quoted Reply-To header from Yahoo (seems to be forged)";
+    }
+    R_MISSING_CHARSET {
+        score = 0.500000;
+        mime_only = true;
+        description = "Charset header is missing";
+        re = "!is_empty_body() & content_type_is_type(text) & content_type_is_subtype(plain) & !content_type_has_param(charset) & !compare_transfer_encoding(7bit)";
+        group = "headers";
+    }
+    SUBJ_BOUNCE_WORDS {
+        description = "Words/phrases typical for DSN";
+        score = 0;
+        re = "Subject=/\\b(could not send message|couldn't be delivered|delivery failed|delivery failure|delivery report|delivery status|delivery warning|failure delivery|failure notice|hasn't been delivered|mail failure|returned mail|undeliverable|undelivered)\\b/i{header}";
+        group = "headers";
+    }
+    SUSPICIOUS_RECIPS {
+        score = 1.500000;
+        mime_only = true;
+        description = "Recipients seems to be autogenerated (works if recipients count is more than 5)";
+        re = "compare_recipients_distance(0.65)";
+        group = "headers";
+    }
+    TO_NEEDS_ENCODING {
+        score = 1;
+        group = "headers";
+        mime_only = true;
+        re = "!(To=/=\\?\\S+\\?B\\?/iX) & !(To=/=\\?\\S+\\?Q\\?/iX) & (To=/[\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f-\\xff]/X)";
+        description = "To header needs encoding";
+    }
+    FORGED_MSGID_YAHOO {
+        group = "headers";
+        score = 2;
+        re = "(Message-Id=/\\@yahoo\\.com\\b/iH) & !(From=/\\@yahoo\\.com\\b/iH)";
+        description = "Forged Yahoo Message-ID header";
+    }
+    FORGED_MUA_OUTLOOK {
+        group = "mua";
+        score = 3;
+        re = "((X-Mailer=/\\bOutlook Express [456]\\./H & !Message-Id=/^<?[A-Za-z0-9-]{7}[A-Za-z0-9]{20}\\@hotmail\\.com>?$/mH & !Message-Id=/^<?(?:[0-9a-f]{8}|[0-9a-f]{12})\\$[0-9a-f]{8}\\$[0-9a-f]{8}\\@\\S+>?$/H & !(List-Unsubscribe=/<mailto:(?:leave-\\S+|\\S+-unsubscribe)\\@\\S+>$/H | Received=/\\/CWT\\/DCE\\)/H | Received=/iPlanet Messaging Server/H | Message-Id=/^<?BAY\\d+-DAV\\d+[A-Z0-9]{25}\\@phx\\.gbl?>$/H | Message-Id=/^<?BAYC\\d+-PASMTP\\d+[A-Z0-9]{25}\\@CEZ\\.ICE>?$/H | Message-ID=/^<mailman\\.\\d+\\.\\d+\\.\\d+\\.[-+.:=\\w]+@[-a-zA-Z\\d.]+>$/H)) | (X-Mailer=/^Microsoft Outlook(?: 8| CWS, Build 9|, Build 10)\\./H & !Message-Id=/^<?(?:[0-9a-f]{8}|[0-9a-f]{12})\\$[0-9a-f]{8}\\$[0-9a-f]{8}\\@\\S+>?$/H & !Message-Id=/^<?\\!\\~\\!>?/H & !Message-Id=/^<?[A-F\\d]{32}\\@\\S+>?$/H & !Message-Id=/^<?[A-F\\d]{36,40}\\@\\S+>?$/H & !(List-Unsubscribe=/<mailto:(?:leave-\\S+|\\S+-unsubscribe)\\@\\S+>$/H | Received=/\\/CWT\\/DCE\\)/H | Received=/iPlanet Messaging Server/H | Message-Id=/^<?BAY\\d+-DAV\\d+[A-Z0-9]{25}\\@phx\\.gbl?>$/H | Message-Id=/^<?BAYC\\d+-PASMTP\\d+[A-Z0-9]{25}\\@CEZ\\.ICE>?$/H | Message-ID=/^<mailman\\.\\d+\\.\\d+\\.\\d+\\.[-+.:=\\w]+@[-a-zA-Z\\d.]+>$/H))) & !X-Mailer=/^Microsoft Outlook, Build 10.0.3416$/H & !X-Mailer=/^Microsoft Outlook Express 6.00.3790.3959$/H & !Message-Id=/^<?[A-F\\d]{32}\\@\\S+>?$/H";
+        description = "Forged Outlook MUA";
+    }
+    FROM_EXCESS_BASE64 {
+        score = 1.500000;
+        mime_only = true;
+        description = "From header is unnecessarily encoded in base64";
+        re = "From=/=\\?\\S+\\?B\\?/iX & !From=/[\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f-\\xff]/Hr";
+        group = "excessb64";
+    }
+    HAS_INTERSPIRE_SIG {
+        group = "headers";
+        score = 1;
+        re = "((header_exists(X-Mailer-LID)) & (header_exists(X-Mailer-RecptId)) & (header_exists(X-Mailer-SID)) & (header_exists(X-Mailer-Sent-By))) | (List-Unsubscribe=/\\/unsubscribe\\.php\\?M=[^&]+&C=[^&]+&L=[^&]+&N=[^>]+>$/Xi)";
+        description = "Has Interspire fingerprint";
+    }
+    R_HTTP_URL_IN_FROM {
+        score = 5;
+        group = "headers";
+        mime_only = true;
+        re = "From=/(^|\"|'|\\s)[hH][tT][tT][pP][sS]?(:|=3A)\\/\\/\\S/H";
+        description = "HTTP URL preceded by the start of a line, quote, or whitespace, with normal or URL-encoded colons in From header";
+    }
+    R_NO_SPACE_IN_FROM {
+        score = 1;
+        group = "headers";
+        mime_only = true;
+        re = "From=/\\S<[-\\w\\.]+\\@[-\\w\\.]+>/X";
+        description = "No space in From header";
+    }
+    SUBJ_EXCESS_BASE64 {
+        group = "excessb64";
+        score = 1.500000;
+        re = "Subject=/\\=\\?\\S+\\?B\\?/iX & !Subject=/[\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f-\\xff]/Hr";
+        description = "Subject header is unnecessarily encoded in base64";
+    }
+    FORGED_OUTLOOK_HTML {
+        score = 5;
+        mime_only = true;
+        description = "Forged Outlook HTML signature";
+        re = "!Received=/from \\[\\S+\\] by \\S+\\.(?:groups|scd|dcn)\\.yahoo\\.com with NNFMP/H & X-Mailer=/^Microsoft Outlook\\b/H & has_only_html_part()";
+        group = "headers";
+    }
+    FORGED_OUTLOOK_TAGS {
+        group = "headers";
+        score = 2.100000;
+        re = "!Received=/from \\[\\S+\\] by \\S+\\.(?:groups|scd|dcn)\\.yahoo\\.com with NNFMP/H & X-Mailer=/^Microsoft Outlook\\b/H & content_type_is_type(text) & content_type_is_subtype(/.?html/) & !(has_html_tag(html) & has_html_tag(head) & has_html_tag(meta) & has_html_tag(body))";
+        description = "Message pretends to be send from Outlook but has 'strange' tags";
+    }
+    FROM_NEEDS_ENCODING {
+        score = 1;
+        group = "headers";
+        mime_only = true;
+        re = "!(From=/=\\?\\S+\\?B\\?/iX) & !(From=/=\\?\\S+\\?Q\\?/iX) & (From=/[\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f-\\xff]/X)";
+        description = "From header needs encoding";
+    }
+    RCVD_DOUBLE_IP_SPAM {
+        group = "headers";
+        score = 2;
+        re = "(Received=/from \\[\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\] by \\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3} with/H) | (Received=/from\\s+\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\s+by\\s+\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3};/H)";
+        description = "Has two Received headers containing bare IP addresses";
+    }
+    SUBJECT_ENDS_SPACES {
+        group = "headers";
+        score = 0.500000;
+        re = "Subject=/\\s+$/H";
+        description = "Subject ends with space characters";
+    }
+    SUBJECT_HAS_EXCLAIM {
+        group = "headers";
+        score = 0;
+        re = "Subject=/!/H & !Subject=/!\\s*$/H";
+        description = "Subject contains an exclamation mark";
+    }
+    SUSPICIOUS_BOUNDARY {
+        group = "mua";
+        score = 5;
+        re = "Content-Type=/^\\s*multipart.+boundary=\"----=_NextPart_000_[A-Z\\d]{4}_(00EBFFA4|0102FFA4|32C6FFA4|3302FFA4)\\.[A-Z\\d]{8}\"[\\r\\n]*$/siX";
+        description = "Suspicious boundary in Content-Type header";
+    }
+    UNITEDINTERNET_SPAM {
+        group = "upstream_spam_filters";
+        score = 5;
+        re = "X-UI-Filterresults=/^junk:/H || X-UI-Out-Filterresults=/^junk:/H";
+        description = "United Internet says this message is spam";
+    }
+    ENVFROM_SERVICE_ACCT {
+        group = "compromised_hosts";
+        score = 1;
+        re = "check_smtp_data('from',/^(?:www-data|anonymous|ftp|apache|nobody|guest|nginx|web|www)@/i)";
+        description = "Envelope from is a service account";
+    }
+    HAS_IPFS_GATEWAY_URL {
+        one_shot = true;
+        group = "url";
+        score = 6;
+        re = "(/(qm[a-z0-9]{44}|[079fvtbchkzmup][a-z0-9]{44,128})/{url}i & /ipfs(\\.|-|_|\\/|\\?)/{url}i)";
+        description = "Message contains InterPlanetary File System (IPFS) gateway URL, likely malicious";
+    }
+    SUBJECT_ENDS_EXCLAIM {
+        group = "headers";
+        score = 0;
+        re = "Subject=/!\\s*$/H";
+        description = "Subject ends with an exclamation mark";
+    }
+    SUBJECT_HAS_CURRENCY {
+        group = "headers";
+        score = 1;
+        re = "Subject=/\\p{Sc}/Hu";
+        description = "Subject contains currency";
+    }
+    SUBJECT_HAS_QUESTION {
+        group = "headers";
+        score = 0;
+        re = "Subject=/\\?/H & !Subject=/\\?\\s*$/Hu";
+        description = "Subject contains a question mark";
+    }
+    SUSPICIOUS_BOUNDARY2 {
+        group = "mua";
+        score = 4;
+        re = "Content-Type=/^\\s*multipart.+boundary=\"----=_NextPart_000_[A-Z\\d]{4}_(01C6527E)\\.[A-Z\\d]{8}\"[\\r\\n]*$/siX";
+        description = "Suspicious boundary in Content-Type header";
+    }
+    SUSPICIOUS_BOUNDARY3 {
+        group = "mua";
+        score = 3;
+        re = "Content-Type=/^\\s*multipart.+boundary=\"-----000-00\\d\\d-01C[\\dA-F]{5}-[\\dA-F]{8}\"[\\r\\n]*$/siX";
+        description = "Suspicious boundary in Content-Type header";
+    }
+    SUSPICIOUS_BOUNDARY4 {
+        group = "mua";
+        score = 4;
+        re = "(Content-Type=/^\\s*multipart.+boundary=\"----=_NextPart_000_[A-Z\\d]{4}_01C4[\\dA-F]{4}\\.[A-Z\\d]{8}\"[\\r\\n]*$/siX) & (Date=/^\\s*\\w\\w\\w,\\s+\\d+\\s+\\w\\w\\w 20(0[56789]|1\\d)/)";
+        description = "Suspicious boundary in Content-Type header";
+    }
+    TO_WRAPPED_IN_SPACES {
+        score = 2;
+        group = "headers";
+        mime_only = true;
+        re = "To=/<\\s[-.\\w]+\\@[-.\\w]+\\s>/X";
+        description = "To address is wrapped in spaces inside angle brackets (e.g. display-name < local-part@domain >)";
+    }
+    FAKE_RECEIVED_mail_ru {
+        group = "headers";
+        score = 4;
+        re = "(Received=/from mail\\.ru \\(/mH) & !(((Return-path=/^\\s*<.+\\@mail\\.ru>$/iX) | (X-Envelope-From=/^\\s*<.+\\@mail\\.ru>$/iX)) & (From=/\\@mail\\.ru>?$/iX))";
+        description = "Fake HELO mail.ru in Received header from non-mail.ru sender address";
+    }
+    HTML_META_REFRESH_URL {
+        one_shot = true;
+        group = "HTML";
+        score = 5;
+        re = "/<meta\\s+http-equiv=\"refresh\"\\s+content=\"\\d+\\s*;\\s*url=/{sa_raw_body}i";
+        description = "Has HTML Meta refresh URL";
+    }
+    REPLYTO_EXCESS_BASE64 {
+        group = "excessb64";
+        score = 1.500000;
+        re = "Reply-To=/\\=\\?\\S+\\?B\\?/iX & !Reply-To=/[\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f-\\xff]/Hr";
+        description = "Reply-To header is unnecessarily encoded in base64";
+    }
+    SUBJECT_ENDS_QUESTION {
+        group = "headers";
+        score = 1;
+        re = "Subject=/\\?\\s*$/Hu";
+        description = "Subject ends with a question mark";
+    }
+    FORGED_MUA_OPERA_MSGID {
+        group = "mua";
+        score = 4;
+        re = "(User-Agent=/^\\s*Opera Mail\\/1[01]\\.\\d+ /H) & !(Message-ID=/^<?op\\.[a-z\\d]{14}\\@\\S+>?$/H) & !((List-Unsubscribe=/<mailto:(?:leave-\\S+|\\S+-unsubscribe)\\@\\S+>$/H | Received=/\\/CWT\\/DCE\\)/H | Received=/iPlanet Messaging Server/H | Message-Id=/^<?BAY\\d+-DAV\\d+[A-Z0-9]{25}\\@phx\\.gbl?>$/H | Message-Id=/^<?BAYC\\d+-PASMTP\\d+[A-Z0-9]{25}\\@CEZ\\.ICE>?$/H | Message-ID=/^<mailman\\.\\d+\\.\\d+\\.\\d+\\.[-+.:=\\w]+@[-a-zA-Z\\d.]+>$/H))";
+        description = "Message pretends to be send from Opera Mail but has forged Message-ID";
+    }
+    FORGED_MUA_THEBAT_BOUN {
+        group = "headers";
+        score = 2;
+        re = "(X-Mailer=/^The Bat! \\(v1\\./H) & (Content-Type=/boundary/iH) & !(Content-Type=/boundary=\\\"?-{10}/H) & !(X-Mailman-Version=/\\d/H)";
+        description = "Forged The Bat! MUA headers";
+    }
+    MIME_HEADER_CTYPE_ONLY {
+        group = "headers";
+        score = 2;
+        re = "!(header_exists(Content-Disposition)) & !(header_exists(Content-Transfer-Encoding)) & (header_exists(Content-Type)) & !(raw_header_exists(MIME-Version)) & !(content_type_is_type(text) & content_type_is_subtype(plain))";
+        description = "Only Content-Type header without other MIME headers";
+    }
+    SUBJECT_NEEDS_ENCODING {
+        score = 1;
+        group = "headers";
+        mime_only = true;
+        re = "!(Subject=/=\\?\\S+\\?B\\?/iX) & !(Subject=/=\\?\\S+\\?Q\\?/iX) & (Subject=/[\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f-\\xff]/X)";
+        description = "Subject needs encoding";
+    }
+    FORGED_GENERIC_RECEIVED {
+        group = "headers";
+        score = 3.600000;
+        re = "Received=/^\\s*(.+\\n)*from \\[\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\] by (([\\w\\d-]+\\.)+[a-zA-Z]{2,6}|\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}); \\w{3}, \\d+ \\w{3} 20\\d\\d \\d\\d\\:\\d\\d\\:\\d\\d [+-]\\d\\d\\d0/X";
+        description = "Forged generic Received header";
+    }
+    FORGED_MUA_THEBAT_MSGID {
+        group = "mua";
+        score = 4;
+        re = "(X-Mailer=/^\\s*The Bat!/H) & !(Message-ID=/^<?\\d+\\.(19[789]\\d|20\\d\\d)(0\\d|1[012])([012]\\d|3[01])([0-5]\\d)([0-5]\\d)([0-5]\\d)\\@\\S+>?/mH) & (Message-ID=/^<?\\d+\\.\\d+\\@\\S+>?$/mH) & !((List-Unsubscribe=/<mailto:(?:leave-\\S+|\\S+-unsubscribe)\\@\\S+>$/H | Received=/\\/CWT\\/DCE\\)/H | Received=/iPlanet Messaging Server/H | Message-Id=/^<?BAY\\d+-DAV\\d+[A-Z0-9]{25}\\@phx\\.gbl?>$/H | Message-Id=/^<?BAYC\\d+-PASMTP\\d+[A-Z0-9]{25}\\@CEZ\\.ICE>?$/H | Message-ID=/^<mailman\\.\\d+\\.\\d+\\.\\d+\\.[-+.:=\\w]+@[-a-zA-Z\\d.]+>$/H))";
+        description = "Message pretends to be send from The Bat! but has forged Message-ID";
+    }
+    HAS_GOOGLE_FIREBASE_URL {
+        group = "url";
+        score = 2;
+        re = "/[\\.\\/]firebasestorage\\.googleapis\\.com\\//{url}i";
+        description = "Contains firebasestorage.googleapis.com URL";
+    }
+    LEAKED_PASSWORD_SCAM_RE {
+        score = 0;
+        group = "scams";
+        re = "has_symbol(BITCOIN_ADDR) & (/^pass(?:(?:word)|(?:phrase))$/i{words} | /^wallet$/{words} | /(?:victim|prey)/{words} | /webcam/{words} | /(?:mast[ur]{2}bati(?:on|ng)|onanism|solitary)/{words} | has_flag(bad_unicode) | lua:check_data_images | header_exists(List-Unsubscribe) | header_exists(X-PHP-Originating-Script))";
+        functions {
+            check_data_images = "/usr/share/rspamd/rules/regexp/misc.lua:83: attempt to index local 'task' (a nil value)";
+        }
+        description = "Contains BTC wallet address and malicious regexps";
+    }
+    RECEIVED_HELO_LOCALHOST {
+        group = "headers";
+        score = 0;
+        re = "Received=/from (localhost|\\[127\\.0\\.0\\.1\\])\\s+/X";
+        description = "Localhost HELO seen in Received header";
+    }
+    FORGED_GENERIC_RECEIVED2 {
+        group = "headers";
+        score = 3.600000;
+        re = "Received=/^\\s*(.+\\n)*from \\[\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\] by ([\\w\\d-]+\\.)+[a-z]{2,6} id [\\w\\d]{12}; \\w{3}, \\d+ \\w{3} 20\\d\\d \\d\\d\\:\\d\\d\\:\\d\\d [+-]\\d\\d\\d0/X";
+        description = "Forged generic Received header";
+    }
+    FORGED_GENERIC_RECEIVED3 {
+        group = "headers";
+        score = 3.600000;
+        re = "Received=/^\\s*(.+\\n)*by \\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3} with SMTP id [a-zA-Z]{14}\\.\\d{13};[\\r\\n\\s]*\\w{3}, \\d+ \\w{3} 20\\d\\d \\d\\d\\:\\d\\d\\:\\d\\d [+-]\\d\\d\\d0 \\(GMT\\)/X";
+        description = "Forged generic Received header";
+    }
+    FORGED_GENERIC_RECEIVED4 {
+        group = "headers";
+        score = 3.600000;
+        re = "Received=/^\\s*(.+\\n)*from localhost by \\S+;\\s+\\w{3}, \\d+ \\w{3} 20\\d\\d \\d\\d\\:\\d\\d\\:\\d\\d [+-]\\d\\d\\d0[\\s\\r\\n]*$/X";
+        description = "Forged generic Received header";
+    }
+    FORGED_MUA_POSTBOX_MSGID {
+        group = "mua";
+        score = 4;
+        re = "(User-Agent=/^\\s*Mozilla\\/5\\.0\\s\\([^)]+\\)\\sGecko\\/\\d+\\sPostboxApp\\/\\d+(?:\\.\\d+){2,3}$/H) & (Message-ID=/^\\s*<[\\dA-F]{8}\\.\\d{1,7}\\@([^>\\.]+\\.)+[^>\\.]+>$/H) & !(Message-ID=/^\\s*<(3[3-9A-F]|[4-9A-F][\\dA-F])[\\dA-F]{6}\\.(\\d0){1,4}\\d\\@([^>\\.]+\\.)+[^>\\.]+>$/H) & !((List-Unsubscribe=/<mailto:(?:leave-\\S+|\\S+-unsubscribe)\\@\\S+>$/H | Received=/\\/CWT\\/DCE\\)/H | Received=/iPlanet Messaging Server/H | Message-Id=/^<?BAY\\d+-DAV\\d+[A-Z0-9]{25}\\@phx\\.gbl?>$/H | Message-Id=/^<?BAYC\\d+-PASMTP\\d+[A-Z0-9]{25}\\@CEZ\\.ICE>?$/H | Message-ID=/^<mailman\\.\\d+\\.\\d+\\.\\d+\\.[-+.:=\\w]+@[-a-zA-Z\\d.]+>$/H))";
+        description = "Forged mail pretending to be from Postbox but has forged Message-ID";
+    }
+    INVALID_POSTFIX_RECEIVED {
+        group = "headers";
+        score = 3;
+        re = "Received=/ \\(Postfix\\) with ESMTP id [A-Z\\d]+([\\s\\r\\n]+for <\\S+?>)?;[\\s\\r\\n]*[A-Z][a-z]{2}, \\d{1,2} [A-Z][a-z]{2} \\d\\d\\d\\d \\d\\d:\\d\\d:\\d\\d [\\+\\-]\\d\\d\\d\\d$/X";
+        description = "Invalid Postfix Received header";
+    }
+    HEADER_CC_EMPTY_DELIMITER {
+        score = 1;
+        re = "(lua:check_cc_delim_empty)";
+        description = "Cc header has no delimiter between header name and header value";
+        functions {
+            check_cc_delim_empty = "/usr/share/rspamd/rules/regexp/headers.lua:682: attempt to index local 'task' (a nil value)";
+        }
+        group = "headers";
+    }
+    HEADER_TO_EMPTY_DELIMITER {
+        score = 1;
+        re = "(lua:check_to_delim_empty)";
+        description = "To header has no delimiter between header name and header value";
+        functions {
+            check_to_delim_empty = "/usr/share/rspamd/rules/regexp/headers.lua:682: attempt to index local 'task' (a nil value)";
+        }
+        group = "headers";
+    }
+    FORGED_MUA_SEAMONKEY_MSGID {
+        group = "mua";
+        score = 4;
+        re = "(User-Agent=/^\\s*Mozilla\\/5\\.0\\s.+\\sSeaMonkey\\/\\d+\\.\\d+/H) & (Message-ID=/^\\s*<[\\dA-F]{8}\\.\\d{1,7}\\@([^>\\.]+\\.)+[^>\\.]+>$/H) & !(Message-ID=/^\\s*<(3[3-9A-F]|[4-9A-F][\\dA-F])[\\dA-F]{6}\\.(\\d0){1,4}\\d\\@([^>\\.]+\\.)+[^>\\.]+>$/H) & !((List-Unsubscribe=/<mailto:(?:leave-\\S+|\\S+-unsubscribe)\\@\\S+>$/H | Received=/\\/CWT\\/DCE\\)/H | Received=/iPlanet Messaging Server/H | Message-Id=/^<?BAY\\d+-DAV\\d+[A-Z0-9]{25}\\@phx\\.gbl?>$/H | Message-Id=/^<?BAYC\\d+-PASMTP\\d+[A-Z0-9]{25}\\@CEZ\\.ICE>?$/H | Message-ID=/^<mailman\\.\\d+\\.\\d+\\.\\d+\\.[-+.:=\\w]+@[-a-zA-Z\\d.]+>$/H))";
+        description = "Forged mail pretending to be from Mozilla Seamonkey but has forged Message-ID";
+    }
+    HEADER_DATE_EMPTY_DELIMITER {
+        score = 1;
+        re = "(lua:check_date_delim_empty)";
+        description = "Date header has no delimiter between header name and header value";
+        functions {
+            check_date_delim_empty = "/usr/share/rspamd/rules/regexp/headers.lua:682: attempt to index local 'task' (a nil value)";
+        }
+        group = "headers";
+    }
+    HEADER_FROM_EMPTY_DELIMITER {
+        score = 1;
+        re = "(lua:check_from_delim_empty)";
+        description = "From header has no delimiter between header name and header value";
+        functions {
+            check_from_delim_empty = "/usr/share/rspamd/rules/regexp/headers.lua:682: attempt to index local 'task' (a nil value)";
+        }
+        group = "headers";
+    }
+    FAKE_RECEIVED_smtp_yandex_ru {
+        group = "headers";
+        score = 4;
+        re = "(((From=/\\@mail\\.ru>?$/iX) & ((Return-path=/^\\s*<.+\\@mail\\.ru>$/iX) | (X-Envelope-From=/^\\s*<.+\\@mail\\.ru>$/iX))) | ((From=/\\@gmail\\.com>?$/iX) & ((Return-path=/^\\s*<.+\\@gmail\\.com>$/iX) | (X-Envelope-From=/^\\s*<.+\\@gmail\\.com>$/iX)))  | ((From=/\\@ukr\\.net>?$/iX) & ((Return-path=/^\\s*<.+\\@ukr\\.net>$/iX) | (X-Envelope-From=/^\\s*<.+\\@ukr\\.net>$/iX)))) & (Received=/from \\[\\d+\\.\\d+\\.\\d+\\.\\d+\\] \\((port=\\d+ )?helo=smtp\\.yandex\\.ru\\)/iX) | (Received=/from \\[UNAVAILABLE\\] \\(\\[\\d+\\.\\d+\\.\\d+\\.\\d+\\]:\\d+ helo=smtp\\.yandex\\.ru\\)/iX) | (Received=/from \\S+ \\(\\[\\d+\\.\\d+\\.\\d+\\.\\d+\\]:\\d+ helo=smtp\\.yandex\\.ru\\)/iX) | (Received=/from \\[\\d+\\.\\d+\\.\\d+\\.\\d+\\] \\(account \\S+ HELO smtp\\.yandex\\.ru\\)/iX) | (Received=/from smtp\\.yandex\\.ru \\(\\[\\d+\\.\\d+\\.\\d+\\.\\d+\\]\\)/iX) | (Received=/from smtp\\.yandex\\.ru \\(\\S+ \\[\\d+\\.\\d+\\.\\d+\\.\\d+\\]\\)/iX) | (Received=/from \\S+ \\(HELO smtp\\.yandex\\.ru\\) \\(\\S+\\@\\d+\\.\\d+\\.\\d+\\.\\d+\\)/iX) | (Received=/from \\S+ \\(HELO smtp\\.yandex\\.ru\\) \\(\\d+\\.\\d+\\.\\d+\\.\\d+\\)/iX) | (Received=/from \\S+ \\(\\[\\d+\\.\\d+\\.\\d+\\.\\d+\\] helo=smtp\\.yandex\\.ru\\)/iX)";
+        description = "Fake smtp.yandex.ru Received header";
+    }
+    FORGED_MUA_THUNDERBIRD_MSGID {
+        group = "mua";
+        score = 4;
+        re = "(User-Agent=/^\\s*(Thunderbird|Mozilla Thunderbird|Mozilla\\/.*Gecko\\/.*(Thunderbird|Betterbird|Icedove)\\/)/H) & (Message-ID=/^\\s*<[\\dA-F]{8}\\.\\d{1,7}\\@([^>\\.]+\\.)+[^>\\.]+>$/H) & !(Message-ID=/^\\s*<(3[3-9A-F]|[4-9A-F][\\dA-F])[\\dA-F]{6}\\.(\\d0){1,4}\\d\\@([^>\\.]+\\.)+[^>\\.]+>$/H) & !((List-Unsubscribe=/<mailto:(?:leave-\\S+|\\S+-unsubscribe)\\@\\S+>$/H | Received=/\\/CWT\\/DCE\\)/H | Received=/iPlanet Messaging Server/H | Message-Id=/^<?BAY\\d+-DAV\\d+[A-Z0-9]{25}\\@phx\\.gbl?>$/H | Message-Id=/^<?BAYC\\d+-PASMTP\\d+[A-Z0-9]{25}\\@CEZ\\.ICE>?$/H | Message-ID=/^<mailman\\.\\d+\\.\\d+\\.\\d+\\.[-+.:=\\w]+@[-a-zA-Z\\d.]+>$/H))";
+        description = "Forged mail pretending to be from Mozilla Thunderbird but has forged Message-ID";
+    }
+    GOOGLE_FORWARDING_MID_BROKEN {
+        group = "headers";
+        score = 1.700000;
+        re = "Message-ID=/SMTPIN_ADDED_BROKEN\\@mx\\.google\\.com>$/X";
+        description = "Message had invalid Message-ID pre-forwarding";
+    }
+    FORGED_MUA_MOZILLA_MAIL_MSGID {
+        group = "mua";
+        score = 4;
+        re = "((User-Agent=/^\\s*Mozilla\\/5\\.0/H) & !(User-Agent=/^\\s*(Thunderbird|Mozilla Thunderbird|Mozilla\\/.*Gecko\\/.*(Thunderbird|Betterbird|Icedove)\\/)/H) & !(User-Agent=/^\\s*Mozilla\\/5\\.0\\s.+\\sSeaMonkey\\/\\d+\\.\\d+/H) & !(User-Agent=/^\\s*Mozilla\\/5\\.0\\s\\([^)]+\\)\\sGecko\\/\\d+\\sPostboxApp\\/\\d+(?:\\.\\d+){2,3}$/H)) & (Message-ID=/^\\s*<[\\dA-F]{8}\\.\\d{1,7}\\@([^>\\.]+\\.)+[^>\\.]+>$/H) & !(Message-ID=/^\\s*<(3[3-9A-F]|[4-9A-F][\\dA-F])[\\dA-F]{6}\\.(\\d0){1,4}\\d\\@([^>\\.]+\\.)+[^>\\.]+>$/H) & !((List-Unsubscribe=/<mailto:(?:leave-\\S+|\\S+-unsubscribe)\\@\\S+>$/H | Received=/\\/CWT\\/DCE\\)/H | Received=/iPlanet Messaging Server/H | Message-Id=/^<?BAY\\d+-DAV\\d+[A-Z0-9]{25}\\@phx\\.gbl?>$/H | Message-Id=/^<?BAYC\\d+-PASMTP\\d+[A-Z0-9]{25}\\@CEZ\\.ICE>?$/H | Message-ID=/^<mailman\\.\\d+\\.\\d+\\.\\d+\\.[-+.:=\\w]+@[-a-zA-Z\\d.]+>$/H))";
+        description = "Message pretends to be send from Mozilla Mail but has forged Message-ID";
+    }
+    GOOGLE_FORWARDING_MID_MISSING {
+        group = "headers";
+        score = 2.500000;
+        re = "Message-ID=/SMTPIN_ADDED_MISSING\\@mx\\.google\\.com>$/X";
+        description = "Message was missing Message-ID pre-forwarding";
+    }
+    FORGED_MUA_KMAIL_MSGID_UNKNOWN {
+        group = "mua";
+        score = 2.500000;
+        re = "(User-Agent=/^\\s*KMail\\/1\\.\\d+\\.\\d+/H) & !(Message-Id=/^<?\\s*\\d+\\.\\d+\\.\\S+\\@\\S+>?$/mH) & !((List-Unsubscribe=/<mailto:(?:leave-\\S+|\\S+-unsubscribe)\\@\\S+>$/H | Received=/\\/CWT\\/DCE\\)/H | Received=/iPlanet Messaging Server/H | Message-Id=/^<?BAY\\d+-DAV\\d+[A-Z0-9]{25}\\@phx\\.gbl?>$/H | Message-Id=/^<?BAYC\\d+-PASMTP\\d+[A-Z0-9]{25}\\@CEZ\\.ICE>?$/H | Message-ID=/^<mailman\\.\\d+\\.\\d+\\.\\d+\\.[-+.:=\\w]+@[-a-zA-Z\\d.]+>$/H))";
+        description = "Message pretends to be send from KMail but has forged Message-ID";
+    }
+    HEADER_REPLYTO_EMPTY_DELIMITER {
+        score = 1;
+        re = "(lua:check_repto_delim_empty)";
+        description = "Reply-To header has no delimiter between header name and header value";
+        functions {
+            check_repto_delim_empty = "/usr/share/rspamd/rules/regexp/headers.lua:682: attempt to index local 'task' (a nil value)";
+        }
+        group = "headers";
+    }
+    FORGED_MUA_THEBAT_MSGID_UNKNOWN {
+        group = "mua";
+        score = 3;
+        re = "(X-Mailer=/^\\s*The Bat!/H) & !(Message-ID=/^<?\\d+\\.(19[789]\\d|20\\d\\d)(0\\d|1[012])([012]\\d|3[01])([0-5]\\d)([0-5]\\d)([0-5]\\d)\\@\\S+>?/mH) & !(Message-ID=/^<?\\d+\\.\\d+\\@\\S+>?$/mH) & !((List-Unsubscribe=/<mailto:(?:leave-\\S+|\\S+-unsubscribe)\\@\\S+>$/H | Received=/\\/CWT\\/DCE\\)/H | Received=/iPlanet Messaging Server/H | Message-Id=/^<?BAY\\d+-DAV\\d+[A-Z0-9]{25}\\@phx\\.gbl?>$/H | Message-Id=/^<?BAYC\\d+-PASMTP\\d+[A-Z0-9]{25}\\@CEZ\\.ICE>?$/H | Message-ID=/^<mailman\\.\\d+\\.\\d+\\.\\d+\\.[-+.:=\\w]+@[-a-zA-Z\\d.]+>$/H))";
+        description = "Message pretends to be send from The Bat! but has forged Message-ID";
+    }
+    FORGED_MUA_POSTBOX_MSGID_UNKNOWN {
+        group = "mua";
+        score = 2.500000;
+        re = "(User-Agent=/^\\s*Mozilla\\/5\\.0\\s\\([^)]+\\)\\sGecko\\/\\d+\\sPostboxApp\\/\\d+(?:\\.\\d+){2,3}$/H) & !((Message-ID=/^\\s*<[\\dA-F]{8}\\.\\d{1,7}\\@([^>\\.]+\\.)+[^>\\.]+>$/H) | (Message-ID=/^\\s*<[\\da-f]{8}-([\\da-f]{4}-){3}[\\da-f]{12}\\@([^>\\.]+\\.)+[^>\\.]+>$/Hi)) & !(Message-ID=/^\\s*<(3[3-9A-F]|[4-9A-F][\\dA-F])[\\dA-F]{6}\\.(\\d0){1,4}\\d\\@([^>\\.]+\\.)+[^>\\.]+>$/H) & !((List-Unsubscribe=/<mailto:(?:leave-\\S+|\\S+-unsubscribe)\\@\\S+>$/H | Received=/\\/CWT\\/DCE\\)/H | Received=/iPlanet Messaging Server/H | Message-Id=/^<?BAY\\d+-DAV\\d+[A-Z0-9]{25}\\@phx\\.gbl?>$/H | Message-Id=/^<?BAYC\\d+-PASMTP\\d+[A-Z0-9]{25}\\@CEZ\\.ICE>?$/H | Message-ID=/^<mailman\\.\\d+\\.\\d+\\.\\d+\\.[-+.:=\\w]+@[-a-zA-Z\\d.]+>$/H))";
+        description = "Forged mail pretending to be from Postbox but has forged Message-ID";
+    }
+    FORGED_MUA_SEAMONKEY_MSGID_UNKNOWN {
+        group = "mua";
+        score = 2.500000;
+        re = "(User-Agent=/^\\s*Mozilla\\/5\\.0\\s.+\\sSeaMonkey\\/\\d+\\.\\d+/H) & !((Message-ID=/^\\s*<[\\dA-F]{8}\\.\\d{1,7}\\@([^>\\.]+\\.)+[^>\\.]+>$/H) | (Message-ID=/^\\s*<[\\da-f]{8}-([\\da-f]{4}-){3}[\\da-f]{12}\\@([^>\\.]+\\.)+[^>\\.]+>$/Hi)) & !(Message-ID=/^\\s*<(3[3-9A-F]|[4-9A-F][\\dA-F])[\\dA-F]{6}\\.(\\d0){1,4}\\d\\@([^>\\.]+\\.)+[^>\\.]+>$/H) & !((List-Unsubscribe=/<mailto:(?:leave-\\S+|\\S+-unsubscribe)\\@\\S+>$/H | Received=/\\/CWT\\/DCE\\)/H | Received=/iPlanet Messaging Server/H | Message-Id=/^<?BAY\\d+-DAV\\d+[A-Z0-9]{25}\\@phx\\.gbl?>$/H | Message-Id=/^<?BAYC\\d+-PASMTP\\d+[A-Z0-9]{25}\\@CEZ\\.ICE>?$/H | Message-ID=/^<mailman\\.\\d+\\.\\d+\\.\\d+\\.[-+.:=\\w]+@[-a-zA-Z\\d.]+>$/H))";
+        description = "Forged mail pretending to be from Mozilla Seamonkey but has forged Message-ID";
+    }
+    FORGED_MUA_THUNDERBIRD_MSGID_UNKNOWN {
+        group = "mua";
+        score = 2.500000;
+        re = "(User-Agent=/^\\s*(Thunderbird|Mozilla Thunderbird|Mozilla\\/.*Gecko\\/.*(Thunderbird|Betterbird|Icedove)\\/)/H) & !((Message-ID=/^\\s*<[\\dA-F]{8}\\.\\d{1,7}\\@([^>\\.]+\\.)+[^>\\.]+>$/H) | (Message-ID=/^\\s*<[\\da-f]{8}-([\\da-f]{4}-){3}[\\da-f]{12}\\@([^>\\.]+\\.)+[^>\\.]+>$/Hi)) & !(Message-ID=/^\\s*<(3[3-9A-F]|[4-9A-F][\\dA-F])[\\dA-F]{6}\\.(\\d0){1,4}\\d\\@([^>\\.]+\\.)+[^>\\.]+>$/H) & !((List-Unsubscribe=/<mailto:(?:leave-\\S+|\\S+-unsubscribe)\\@\\S+>$/H | Received=/\\/CWT\\/DCE\\)/H | Received=/iPlanet Messaging Server/H | Message-Id=/^<?BAY\\d+-DAV\\d+[A-Z0-9]{25}\\@phx\\.gbl?>$/H | Message-Id=/^<?BAYC\\d+-PASMTP\\d+[A-Z0-9]{25}\\@CEZ\\.ICE>?$/H | Message-ID=/^<mailman\\.\\d+\\.\\d+\\.\\d+\\.[-+.:=\\w]+@[-a-zA-Z\\d.]+>$/H))";
+        description = "Forged mail pretending to be from Mozilla Thunderbird but has forged Message-ID";
+    }
+    FORGED_MUA_MOZILLA_MAIL_MSGID_UNKNOWN {
+        group = "mua";
+        score = 2.500000;
+        re = "((User-Agent=/^\\s*Mozilla\\/5\\.0/H) & !(User-Agent=/^\\s*(Thunderbird|Mozilla Thunderbird|Mozilla\\/.*Gecko\\/.*(Thunderbird|Betterbird|Icedove)\\/)/H) & !(User-Agent=/^\\s*Mozilla\\/5\\.0\\s.+\\sSeaMonkey\\/\\d+\\.\\d+/H) & !(User-Agent=/^\\s*Mozilla\\/5\\.0\\s\\([^)]+\\)\\sGecko\\/\\d+\\sPostboxApp\\/\\d+(?:\\.\\d+){2,3}$/H)) & !(Message-ID=/^\\s*<[\\dA-F]{8}\\.\\d{1,7}\\@([^>\\.]+\\.)+[^>\\.]+>$/H) & !(Message-ID=/^\\s*<(3[3-9A-F]|[4-9A-F][\\dA-F])[\\dA-F]{6}\\.(\\d0){1,4}\\d\\@([^>\\.]+\\.)+[^>\\.]+>$/H) & !((List-Unsubscribe=/<mailto:(?:leave-\\S+|\\S+-unsubscribe)\\@\\S+>$/H | Received=/\\/CWT\\/DCE\\)/H | Received=/iPlanet Messaging Server/H | Message-Id=/^<?BAY\\d+-DAV\\d+[A-Z0-9]{25}\\@phx\\.gbl?>$/H | Message-Id=/^<?BAYC\\d+-PASMTP\\d+[A-Z0-9]{25}\\@CEZ\\.ICE>?$/H | Message-ID=/^<mailman\\.\\d+\\.\\d+\\.\\d+\\.[-+.:=\\w]+@[-a-zA-Z\\d.]+>$/H))";
+        description = "Message pretends to be send from Mozilla Mail but has forged Message-ID";
+    }
+}
+replies {
+    expire = 86400;
+    key_prefix = "rr";
+    message = "Message is reply to one we originated";
+    symbol = "REPLY";
+}
+reputation {}
+rspamd_update {
+    rules = "sign+https://updates.rspamd.com/rspamd-3.ucl";
+    key = "qxuogdh5eghytji1utkkte1dn3n81c3y5twe61uzoddzwqzuxxyb";
+    enabled = false;
+}
+spamassassin {}
+spamtrap {
+    learn_fuzzy = false;
+    learn_spam = false;
+    enabled = false;
+}
+spf {
+    spf_cache_size = 2000;
+    spf_cache_expire = 86400.0;
+}
+trie {}
+url_redirector {
+    expire = 86400.0;
+    timeout = 10;
+    nested_limit = 1;
+    key_prefix = "rdr:";
+    check_ssl = false;
+    max_size = 10000;
+}
+url_suspect {
+    enabled = true;
+    max_urls = 10000;
+    process_flags [
+        "has_user",
+        "numeric",
+        "obscured",
+        "zw_spaces",
+        "no_tld",
+    ]
+    checks {
+        user_password {
+            enabled = true;
+            length_thresholds {
+                suspicious = 64;
+                long = 128;
+                very_long = 256;
+            }
+        }
+        numeric_ip {
+            enabled = true;
+            allow_private_ranges = true;
+        }
+        tld {
+            enabled = true;
+            builtin_suspicious [
+                ".tk",
+                ".ml",
+                ".ga",
+                ".cf",
+                ".gq",
+            ]
+        }
+        unicode {
+            enabled = true;
+            check_validity = true;
+            check_homographs = true;
+            check_rtl_override = true;
+            check_zero_width = true;
+        }
+        structure {
+            enabled = true;
+            check_multiple_at = true;
+            max_at_signs = 2;
+            check_backslash = true;
+            check_excessive_dots = true;
+            max_host_dots = 6;
+            check_length = true;
+            max_url_length = 2048;
+        }
+    }
+}
+whitelist {
+    rules {
+        WHITELIST_SPF {
+            valid_spf = true;
+            domains [
+                "/etc/rspamd/local.d/maps.d/spf_whitelist.inc.local",
+                "/var/lib/rspamd/spf_whitelist.inc.local",
+                "fallback+file:///usr/share/rspamd/config/maps.d/spf_whitelist.inc",
+            ]
+            score = -1.0;
+            inverse_symbol = "BLACKLIST_SPF";
+        }
+        WHITELIST_DKIM {
+            valid_dkim = true;
+            domains [
+                "/etc/rspamd/local.d/maps.d/dkim_whitelist.inc.local",
+                "/var/lib/rspamd/dkim_whitelist.inc.local",
+                "fallback+file:///usr/share/rspamd/config/maps.d/dkim_whitelist.inc",
+            ]
+            score = -1.0;
+            inverse_symbol = "BLACKLIST_DKIM";
+        }
+        WHITELIST_SPF_DKIM {
+            valid_spf = true;
+            valid_dkim = true;
+            domains [
+                "https://maps.rspamd.com/rspamd/spf_dkim_whitelist.inc.zst",
+                "/etc/rspamd/local.d/maps.d/spf_dkim_whitelist.inc.local",
+                "/var/lib/rspamd/spf_dkim_whitelist.inc.local",
+                "fallback+file:///usr/share/rspamd/config/maps.d/spf_dkim_whitelist.inc",
+            ]
+            score = -3.0;
+            inverse_symbol = "BLACKLIST_SPF_DKIM";
+        }
+        WHITELIST_DMARC {
+            valid_dmarc = true;
+            domains [
+                "https://maps.rspamd.com/rspamd/dmarc_whitelist_new.inc.zst",
+                "/etc/rspamd/local.d/maps.d/dmarc_whitelist.inc.local",
+                "/var/lib/rspamd/dmarc_whitelist.inc.local",
+                "fallback+file:///usr/share/rspamd/config/maps.d/dmarc_whitelist.inc",
+            ]
+            score = -7.0;
+            inverse_symbol = "BLACKLIST_DMARC";
+        }
+    }
+}
+settings {}
+modules {
+    path = "/usr/share/rspamd/plugins";
+    fallback_path = "/usr/share/rspamd/lua";
+    try_path = "/etc/rspamd/plugins.d/";
+}
+options {
+    filters = "chartable,dkim,regexp,fuzzy_check";
+    one_shot = false;
+    cache_file = "/var/lib/rspamd/symbols.cache";
+    map_watch_interval = 300.0;
+    map_file_watch_multiplier = 0.100000;
+    dynamic_conf = "/var/lib/rspamd/rspamd_dynamic";
+    history_file = "/var/lib/rspamd/rspamd.history";
+    check_all_filters = false;
+    dns_max_requests = 64;
+    max_lua_urls = 1024;
+    max_urls = 10240;
+    max_recipients = 1024;
+    dns {
+        timeout = 1.0;
+        sockets = 16;
+        retransmits = 5;
+        nameserver = "round-robin:192.0.2.254:53";
+    }
+    tempdir = "/tmp";
+    url_tld = "/usr/share/rspamd/effective_tld_names.dat";
+    classify_headers [
+        "User-Agent",
+        "X-Mailer",
+        "Content-Type",
+        "X-MimeOLE",
+    ]
+    control_socket = "/var/lib/rspamd/rspamd.sock mode=0600";
+    history_rows = 200;
+    explicit_modules [
+        "settings",
+        "bayes_expiry",
+    ]
+    allow_raw_input = true;
+    words_decay = 600;
+    rrd = "/var/lib/rspamd/rspamd.rrd";
+    stats_file = "/var/lib/rspamd/stats.ucl";
+    local_addrs [
+        "192.168.0.0/16",
+        "10.0.0.0/8",
+        "172.16.0.0/12",
+        "fd00::/8",
+        "169.254.0.0/16",
+        "fe80::/10",
+    ]
+    hs_cache_dir = "/var/lib/rspamd/";
+    task_timeout = 8.0;
+    soft_reject_on_timeout = false;
+    enable_mime_utf = false;
+    maps {
+        connect_timeout = 1.0;
+        ssl_timeout = 1.0;
+        write_timeout = 1.0;
+        read_timeout = 4.0;
+        connection_ttl = 300.0;
+        idle_timeout = 65.0;
+        max_reuse = 256;
+    }
+}
+lang_detection {
+    fasttext_model = "/usr/share/rspamd/languages/fasttext_model.ftz";
+}
+logging {
+    type = "console";
+    filename = "/var/log/rspamd/rspamd.log";
+    level = "info";
+    log_format = <<EOD
+id: <$mid>,$if_qid{ qid: <$>,}$if_ip{ ip: $,}$if_user{ user: $,}$if_smtp_from{ from: <$>,}
+(default: $is_spam ($action): [$scores] [$symbols_scores_params]),
+len: $len, time: $time_real, dns req: $dns_req,
+digest: <$digest>$if_smtp_rcpts{, rcpts: <$>}$if_mime_rcpts{, mime_rcpts: <$>}$if_filename{, file: $}$if_forced_action{, forced: $}$if_settings_id{, settings_id: $}
+EOD;
+    log_re_cache = true;
+    color = false;
+    log_usec = false;
+    debug_modules []
+}
+worker {
+    normal {
+        bind_socket = "*:11333";
+        mime = true;
+    }
+}
+worker {
+    controller {
+        bind_socket = "*:11334";
+        count = 1;
+        password = "$2$kagw6yqbp8uu57z4omtkbdkd8cchuqbd$a11h8uw1btzdx4mkrpjn3d6xg3dgtkithjqs8bb5p7dgtsqdxhsb";
+        secure_ip = "127.0.0.1";
+        secure_ip = "::1";
+        static_dir = "/usr/share/rspamd/www";
+    }
+}
+worker {
+    rspamd_proxy {
+        bind_socket = "*:11332";
+        milter = true;
+        timeout = 60.0;
+        upstream {
+            local {
+                default = true;
+                hosts = "localhost";
+            }
+        }
+        count = 1;
+        max_retries = 5;
+        discard_on_reject = false;
+        quarantine_on_reject = false;
+        spam_header = "X-Spam";
+        reject_message = "Spam message rejected";
+    }
+}
+worker {
+    fuzzy {
+        bind_socket = "localhost:11335";
+        count = -1;
+        backend = "redis";
+        expire = 7776000.0;
+        allow_update [
+            "localhost",
+        ]
+    }
+}
