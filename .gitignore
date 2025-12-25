@@ -8,3 +8,8 @@ wheels/
 
 # Virtual environments
 .venv
+
+.python-version
+.rspam-imap.lock
+.vscode
+rspam-imap.yaml

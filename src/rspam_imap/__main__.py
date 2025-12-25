@@ -34,7 +34,7 @@ def main() -> None:
         "ACTION",
         type=str,
         help="Action to perform",
-        choices=["check", "learn", "cleanup", "run"],
+        choices=["check", "learn-spam", "learn-ham", "cleanup", "run"],
     )
     args = parser.parse_args()
     logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO)
@@ -48,13 +48,15 @@ def main() -> None:
         case "check":
             for instance in service.instances:
                 asyncio.run(instance.check())
-        case "learn":
+        case "learn-spam":
             for instance in service.instances:
                 asyncio.run(instance.learn_spam())
+        case "learn-ham":
+            for instance in service.instances:
                 asyncio.run(instance.learn_ham())
         case "cleanup":
             for instance in service.instances:
-                asyncio.run(instance.cleanup_spam())
+                instance.cleanup_spam()
         case "run":
             asyncio.run(service.run_forever())
 

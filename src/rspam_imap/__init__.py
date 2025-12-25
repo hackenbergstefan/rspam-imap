@@ -1,10 +1,11 @@
 import asyncio
+import datetime
 import email
 import email.utils
 import imaplib
 import logging
 import time
-from collections.abc import AsyncGenerator, Generator
+from collections.abc import Generator
 from contextlib import contextmanager
 from email.message import EmailMessage
 from http import HTTPStatus
@@ -23,17 +24,6 @@ class RspamImapError(Exception):
     pass
 
 
-@contextmanager
-def imap(
-    url: str,
-    user: str,
-    password: str,
-) -> Generator[imaplib.IMAP4_SSL, None, None]:
-    with imaplib.IMAP4_SSL(url) as imap:
-        imap.login(user, password)
-        yield imap
-
-
 def imap_replace(  # noqa: PLR0913
     conn: imaplib.IMAP4_SSL,
     folder: str,
@@ -44,6 +34,12 @@ def imap_replace(  # noqa: PLR0913
     *,
     dry_run: bool = False,
 ) -> None:
+    """
+    Replace a message in IMAP by appending a new one and deleting the old one.
+
+    NOTE: EXPUNGE must be called separately after this function to actually
+    remove the old message.
+    """
     # Get flags and internal date from original message
     result, data = conn.fetch(str(msgid), "(FLAGS INTERNALDATE)")
     if result != "OK":
@@ -59,7 +55,7 @@ def imap_replace(  # noqa: PLR0913
     _log.info(
         ("[DRY RUN] " if dry_run else "")
         + f"Replace {msgid} with {message.get('Message-ID')} "
-        f"'{message.get('Subject').replace('\n', ' ')}' ({flags}) in {folder}"
+        f"'{str(message.get('Subject')).replace('\n', ' ')}' ({flags}) in {folder}"
     )
     if dry_run:
         return
@@ -78,17 +74,15 @@ def imap_replace(  # noqa: PLR0913
     result = conn.store(str(msgid), "+FLAGS", "\\Deleted")
     if result[0] != "OK":
         raise RspamImapError(f"Failed to mark original message {msgid} as deleted")
-    result = conn.expunge()
-    if result[0] != "OK":
-        raise RspamImapError(f"Failed to expunge original message {msgid}")
 
 
-def email_date(message: EmailMessage) -> int:
-    """Return the email date as a unix timestamp."""
-    date_tuple = email.utils.parsedate_tz(message.get("Date", ""))
-    if date_tuple is not None:
-        return email.utils.mktime_tz(date_tuple)
-    return 0
+def email_date(message: EmailMessage) -> datetime.datetime:
+    """Return the email date as a datetime."""
+    return email.utils.parsedate_to_datetime(message.get("Date", ""))
+
+
+def email_from(message: EmailMessage) -> str:
+    return email.utils.parseaddr(message.get("From", ""))[1]
 
 
 class RspamImap:
@@ -105,7 +99,10 @@ class RspamImap:
         spam_folder: str = "INBOX.Spam",
         ham_folder: str = "INBOX.Ham",
         spam_delete_after: int = 30,
-        last_run: int = 0,
+        blacklist_file: Path | None = None,
+        last_run: datetime.datetime = datetime.datetime(
+            1970, 1, 1, tzinfo=datetime.UTC
+        ),
         *,
         dry_run: bool = False,
     ) -> None:
@@ -122,6 +119,13 @@ class RspamImap:
         self.spam_delete_after = spam_delete_after
         self.dry_run = dry_run
         self.last_run = last_run
+        self.blacklist_file = blacklist_file
+
+    @contextmanager
+    def imap(self) -> Generator[imaplib.IMAP4_SSL, None, None]:
+        with imaplib.IMAP4_SSL(self.imap_server) as imap:
+            imap.login(self.imap_user, self.imap_password)
+            yield imap
 
     async def _rspam_learn(
         self, message: EmailMessage, type: Literal["spam", "ham"]
@@ -131,7 +135,7 @@ class RspamImap:
                 "[DRY RUN] Would learn %s message: %s '%s'",
                 type,
                 message.get("Message-ID"),
-                message.get("Subject").replace("\n", " "),
+                str(message.get("Subject")).replace("\n", " "),
             )
             return
         async with (
@@ -148,7 +152,7 @@ class RspamImap:
                 "Learned %s message: %s '%s'",
                 type,
                 message.get("Message-ID"),
-                message.get("Subject").replace("\n", " "),
+                str(message.get("Subject")).replace("\n", " "),
             )
             if response.status not in (HTTPStatus.OK, HTTPStatus.ALREADY_REPORTED):
                 raise RspamImapError(f"Failed to learn {type}: {response.status}")
@@ -170,125 +174,37 @@ class RspamImap:
                 _log.info(
                     "Checked message: %s '%s' -> %s",
                     message.get("Message-ID"),
-                    message.get("Subject").replace("\n", " "),
+                    str(message.get("Subject")).replace("\n", " "),
                     (await response.json())["score"],
                 )
             _log.debug(
                 "Checked message: %s '%s' -> %s",
                 message.get("Message-ID"),
-                message.get("Subject").replace("\n", " "),
+                str(message.get("Subject")).replace("\n", " "),
                 await response.json(),
             )
             return await response.json()
 
-    @contextmanager
-    def _imap_folder(self, folder: str) -> Generator[imaplib.IMAP4_SSL, None, None]:
-        with imap(self.imap_server, self.imap_user, self.imap_password) as conn:
-            conn.select(folder)
-            yield conn
-
     def _iter_mails(
         self,
-        folder: str = "INBOX",
-    ) -> Generator[tuple[imaplib.IMAP4_SSL, int, EmailMessage], None, None]:
-        with self._imap_folder(folder) as conn:
-            result, data = conn.search(None, "ALL")
-            if result != "OK":
-                raise RspamImapError("Failed to search spam folder")
-            for num in data[0].split():
-                res, value = conn.fetch(num, "BODY.PEEK[]")
-                if res != "OK":
-                    raise RspamImapError(f"Failed to fetch message {num.decode()}")
-                message = email.message_from_bytes(value[0][1])
-                yield (conn, int(num), message)
+        conn: imaplib.IMAP4_SSL,
+    ) -> Generator[tuple[int, EmailMessage], None, None]:
+        result, data = conn.search(None, "ALL")
+        if result != "OK":
+            raise RspamImapError("Failed to search spam folder")
+        for num in data[0].split():
+            res, value = conn.fetch(num, "BODY.PEEK[]")
+            if res != "OK":
+                raise RspamImapError(f"Failed to fetch message {num.decode()}")
+            message = email.message_from_bytes(value[0][1])
+            yield (int(num), message)
 
     async def learn_spam(self) -> None:
-        async def process_spam(
-            conn: imaplib.IMAP4_SSL, msgid: int, message: EmailMessage
-        ) -> None:
-            await self._rspam_learn(message, "spam")
-            message["X-Spam"] = "YES"
-            imap_replace(
-                conn,
-                self.spam_folder,
-                msgid,
-                message,
-                flags_add="\\Seen $Junk",
-                dry_run=self.dry_run,
-            )
+        with self.imap() as conn:
+            conn.select(self.spam_folder)
 
-        async for conn, msgid, message in self._iter_mails(self.spam_folder):
-            if email_date(message) <= self.last_run:
-                continue
-            await process_spam(conn, msgid, message)
-
-    async def learn_ham(self) -> None:
-        async def process_ham(
-            conn: imaplib.IMAP4_SSL, msgid: int, message: EmailMessage
-        ) -> None:
-            await self._rspam_learn(message, "ham")
-            message["X-Spam"] = "NO"
-            imap_replace(conn, "INBOX", msgid, message, dry_run=self.dry_run)
-
-        await asyncio.gather(
-            *(
-                process_ham(conn, msgid, message)
-                for conn, msgid, message in self._iter_mails(self.ham_folder)
-            )
-        )
-
-    def cleanup_spam(self) -> None:
-        for conn, msgid, message in self._iter_mails(self.spam_folder):
-            if (
-                email_date(message)
-                < int(time.time()) - self.spam_delete_after * 24 * 3600
-            ):
-                _log.info(
-                    ("[DRY RUN] " if self.dry_run else "")
-                    + "Deleting spam message %s '%s'",
-                    message.get("Message-ID"),
-                    message.get("Subject").replace("\n", " "),
-                )
-                if self.dry_run:
-                    continue
-                result = conn.store(str(msgid), "+FLAGS", "\\Deleted")
-                if result[0] != "OK":
-                    raise RspamImapError(f"Failed to mark message {msgid} as deleted")
-
-                result = conn.expunge()
-                if result[0] != "OK":
-                    raise RspamImapError(f"Failed to expunge message {msgid}")
-
-    async def check(self) -> None:
-        async def process_check(
-            conn: imaplib.IMAP4_SSL, msgid: int, message: EmailMessage
-        ) -> None:
-            result = await self._rspam_check(message)
-            if result["score"] >= self.score_delete:
-                _log.info(
-                    ("[DRY RUN] " if self.dry_run else "")
-                    + "Deleting message %s '%s' with score %.2f",
-                    message.get("Message-ID"),
-                    message.get("Subject").replace("\n", " "),
-                    result["score"],
-                )
-                if self.dry_run:
-                    return
-                result = conn.store(str(msgid), "+FLAGS", "\\Deleted")
-                if result[0] != "OK":
-                    raise RspamImapError(f"Failed to mark message {msgid} as deleted")
-                result = conn.expunge()
-                if result[0] != "OK":
-                    raise RspamImapError(f"Failed to expunge message {msgid}")
-            elif result["score"] >= self.score_move:
-                _log.info(
-                    ("[DRY RUN] " if self.dry_run else "")
-                    + "Moving message %s '%s' to spam with score %.2f",
-                    message.get("Message-ID"),
-                    message.get("Subject").replace("\n", " "),
-                    result["score"],
-                )
-                return
+            async def process_spam(msgid: int, message: EmailMessage) -> None:
+                await self._rspam_learn(message, "spam")
                 message["X-Spam"] = "YES"
                 imap_replace(
                     conn,
@@ -298,14 +214,142 @@ class RspamImap:
                     flags_add="\\Seen $Junk",
                     dry_run=self.dry_run,
                 )
+                self.blacklist_add(email_from(message))
 
-        await asyncio.gather(
-            *(
-                process_check(conn, msgid, message)
-                for conn, msgid, message in self._iter_mails("INBOX")
-                if email_date(message) > self.last_run
+            await asyncio.gather(
+                *(
+                    process_spam(msgid, message)
+                    for msgid, message in self._iter_mails(conn)
+                )
             )
+            result = conn.expunge()
+            if result[0] != "OK":
+                raise RspamImapError("Failed to expunge")
+
+    async def learn_ham(self) -> None:
+        with self.imap() as conn:
+            conn.select(self.ham_folder)
+
+            async def process_ham(msgid: int, message: EmailMessage) -> None:
+                await self._rspam_learn(message, "ham")
+                message["X-Spam"] = "NO"
+                imap_replace(conn, "INBOX", msgid, message, dry_run=self.dry_run)
+                self.blacklist_remove(email_from(message))
+
+            await asyncio.gather(
+                *(
+                    process_ham(msgid, message)
+                    for msgid, message in self._iter_mails(conn)
+                )
+            )
+            result = conn.expunge()
+            if result[0] != "OK":
+                raise RspamImapError("Failed to expunge")
+
+    def cleanup_spam(self) -> None:
+        date_delete_before = datetime.datetime.now(datetime.UTC) - datetime.timedelta(
+            days=self.spam_delete_after
         )
+        with self.imap() as conn:
+            conn.select(self.spam_folder)
+            for msgid, message in self._iter_mails(conn):
+                if email_date(message) < date_delete_before:
+                    _log.info(
+                        ("[DRY RUN] " if self.dry_run else "")
+                        + "Deleting spam message %s '%s'",
+                        message.get("Message-ID"),
+                        str(message.get("Subject")).replace("\n", " "),
+                    )
+                    if self.dry_run:
+                        continue
+                    result = conn.store(str(msgid), "+FLAGS", "\\Deleted")
+                    if result[0] != "OK":
+                        raise RspamImapError(
+                            f"Failed to mark message {msgid} as deleted"
+                        )
+
+            result = conn.expunge()
+            if result[0] != "OK":
+                raise RspamImapError(f"Failed to expunge message {msgid}")
+
+    async def check(self) -> None:
+        with self.imap() as conn:
+            conn.select("INBOX")
+
+            async def process_check(msgid: int, message: EmailMessage) -> None:
+                del message["X-Spam"]
+                result = await self._rspam_check(message)
+                if result["score"] >= self.score_delete:
+                    _log.info(
+                        ("[DRY RUN] " if self.dry_run else "")
+                        + "Deleting message %s '%s' with score %.2f",
+                        message.get("Message-ID"),
+                        str(message.get("Subject")).replace("\n", " "),
+                        result["score"],
+                    )
+                    if self.dry_run:
+                        return
+                    result = conn.store(str(msgid), "+FLAGS", "\\Deleted")
+                    if result[0] != "OK":
+                        raise RspamImapError(
+                            f"Failed to mark message {msgid} as deleted"
+                        )
+                elif result["score"] >= self.score_move:
+                    _log.info(
+                        ("[DRY RUN] " if self.dry_run else "")
+                        + "Moving message %s '%s' to spam with score %.2f",
+                        message.get("Message-ID"),
+                        str(message.get("Subject")).replace("\n", " "),
+                        result["score"],
+                    )
+                    message["X-Spam"] = "YES"
+                    imap_replace(
+                        conn,
+                        self.spam_folder,
+                        msgid,
+                        message,
+                        flags_add="\\Seen $Junk",
+                        dry_run=self.dry_run,
+                    )
+
+            await asyncio.gather(
+                *(
+                    process_check(msgid, message)
+                    for msgid, message in self._iter_mails(conn)
+                    if email_date(message) > self.last_run
+                )
+            )
+            result = conn.expunge()
+            if result[0] != "OK":
+                raise RspamImapError("Failed to expunge")
+
+    def blacklist_add(self, email_address: str) -> None:
+        if not self.blacklist_file:
+            return
+        _log.info(
+            ("[DRY RUN] " if self.dry_run else "")
+            + f"Adding {email_address} to blacklist {self.blacklist_file}"
+        )
+        if self.dry_run:
+            return
+        blacklist = self.blacklist_file.read_text().splitlines()
+        if email_address not in blacklist:
+            blacklist.append(email_address)
+            self.blacklist_file.write_text("\n".join(blacklist) + "\n")
+
+    def blacklist_remove(self, email_address: str) -> None:
+        if not self.blacklist_file:
+            return
+        _log.info(
+            ("[DRY RUN] " if self.dry_run else "")
+            + f"Removing {email_address} from blacklist {self.blacklist_file}"
+        )
+        if self.dry_run:
+            return
+        blacklist = self.blacklist_file.read_text().splitlines()
+        if email_address in blacklist:
+            blacklist.remove(email_address)
+            self.blacklist_file.write_text("\n".join(blacklist) + "\n")
 
 
 class RspamMultiImapService:
@@ -313,11 +357,13 @@ class RspamMultiImapService:
         self.rspam_config, self.imap_configs = config.from_dict(
             yaml.safe_load(Path(config_file).read_text())
         )
-
+        self.dry_run = dry_run
         self.lockfile = Path(".rspam-imap.lock")
         if not self.lockfile.exists():
-            self.lockfile.write_text("0")
-        last_run = int(self.lockfile.read_text())
+            self.lockfile.write_text("1970-01-01 00:00:00")
+        last_run = datetime.datetime.strptime(
+            self.lockfile.read_text(), "%Y-%m-%d %H:%M:%S"
+        ).astimezone(datetime.UTC)
 
         self.instances = [
             RspamImap(
@@ -330,23 +376,28 @@ class RspamMultiImapService:
                 score_delete=conf.score_delete,
                 score_move=conf.score_move,
                 spam_delete_after=conf.spam_delete_after,
+                blacklist_file=Path(self.rspam_config.blacklist),
                 last_run=last_run,
                 dry_run=dry_run,
             )
             for conf in self.imap_configs
         ]
 
-    def update_last_run(self) -> int:
-        last_run = int(time.time())
+    def update_last_run(self) -> datetime:
+        now = datetime.datetime.now(datetime.UTC)
         if not self.dry_run:
-            self.lockfile.write_text(str(last_run))
-        return last_run
+            self.lockfile.write_text(now.strftime("%Y-%m-%d %H:%M:%S"))
+        return now
 
     async def run_once(self) -> None:
+        _log.info("RspamMultiImapService run_once")
         for instance in self.instances:
             await instance.learn_spam()
             await instance.learn_ham()
             instance.cleanup_spam()
+
+        for instance in self.instances:
+            await instance.check()
 
         last_run = self.update_last_run()
         for instance in self.instances:

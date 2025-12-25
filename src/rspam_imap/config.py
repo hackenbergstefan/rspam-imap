@@ -1,10 +1,12 @@
 from dataclasses import dataclass
+from pathlib import Path
 
 
 @dataclass
 class RspamdConfig:
     url: str
     password: str
+    blacklist: Path | None = None
 
 
 @dataclass

@@ -23,6 +23,7 @@ services:
     #    read_only: true
     volumes:
       - rspamd-compose-rspamd-dbdir:/var/lib/rspamd
+      - ./config/rspamd:/etc/rspamd
 
   redis:
     container_name: rspamd-compose-redis
