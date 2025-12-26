@@ -4,7 +4,6 @@ import email
 import email.utils
 import imaplib
 import logging
-import time
 from collections.abc import Generator
 from contextlib import contextmanager
 from email.message import EmailMessage
@@ -55,7 +54,7 @@ def imap_replace(  # noqa: PLR0913
     _log.info(
         ("[DRY RUN] " if dry_run else "")
         + f"Replace {msgid} with {message.get('Message-ID')} "
-        f"'{str(message.get('Subject')).replace('\n', ' ')}' ({flags}) in {folder}"
+        f"'{email_subject(message)}' ({flags}) in {folder}"
     )
     if dry_run:
         return
@@ -78,11 +77,26 @@ def imap_replace(  # noqa: PLR0913
 
 def email_date(message: EmailMessage) -> datetime.datetime:
     """Return the email date as a datetime."""
-    return email.utils.parsedate_to_datetime(message.get("Date", ""))
+    date = message.get("Date")
+    return (
+        email.utils.parsedate_to_datetime(date)
+        if date
+        else datetime.datetime.fromtimestamp(0, datetime.UTC)
+    )
 
 
-def email_from(message: EmailMessage) -> str:
-    return email.utils.parseaddr(message.get("From", ""))[1]
+def email_from(message: EmailMessage) -> tuple[str, str]:
+    return email.utils.parseaddr(message.get("From", ""))
+
+
+def email_subject(message: EmailMessage) -> str:
+    return " ".join(str(message.get("Subject", "")).splitlines())
+
+
+def email_log_repr(message: EmailMessage) -> str:
+    mail_from = email_from(message)
+    mail_date = email_date(message)
+    return f"{mail_from[0]}<{mail_from[1]}> ({mail_date}) '{email_subject(message)}'"
 
 
 class RspamImap:
@@ -130,60 +144,71 @@ class RspamImap:
     async def _rspam_learn(
         self, message: EmailMessage, type: Literal["spam", "ham"]
     ) -> None:
-        if self.dry_run:
-            _log.info(
-                "[DRY RUN] Would learn %s message: %s '%s'",
-                type,
-                message.get("Message-ID"),
-                str(message.get("Subject")).replace("\n", " "),
+        try:
+            if self.dry_run:
+                _log.info(
+                    "[DRY RUN] Would learn %s message: %s '%s'",
+                    type,
+                    message.get("Message-ID"),
+                    email_subject(message),
+                )
+                return
+            async with (
+                aiohttp.ClientSession() as session,
+                session.post(
+                    f"{self.rspamd_url}/learn{type}",
+                    headers={
+                        "Password": self.rspamd_password,
+                    },
+                    data=message.as_bytes(),
+                ) as response,
+            ):
+                _log.info(
+                    "Learned %s message: %s",
+                    type,
+                    email_log_repr(message),
+                )
+                if response.status not in (HTTPStatus.OK, HTTPStatus.ALREADY_REPORTED):
+                    raise RspamImapError(f"Failed to learn {type}: {response.status}")
+        except aiohttp.ClientResponseError as e:
+            _log.warning(
+                "Failed to learn message: %s -> %s",
+                email_log_repr(message),
+                e,
             )
-            return
-        async with (
-            aiohttp.ClientSession() as session,
-            session.post(
-                f"{self.rspamd_url}/learn{type}",
-                headers={
-                    "Password": self.rspamd_password,
-                },
-                data=message.as_bytes(),
-            ) as response,
-        ):
-            _log.info(
-                "Learned %s message: %s '%s'",
-                type,
-                message.get("Message-ID"),
-                str(message.get("Subject")).replace("\n", " "),
-            )
-            if response.status not in (HTTPStatus.OK, HTTPStatus.ALREADY_REPORTED):
-                raise RspamImapError(f"Failed to learn {type}: {response.status}")
 
     async def _rspam_check(self, message: EmailMessage) -> dict:
-        async with (
-            aiohttp.ClientSession() as session,
-            session.post(
-                f"{self.rspamd_url}/checkv2",
-                headers={
-                    "Password": self.rspamd_password,
-                },
-                data=message.as_bytes(),
-            ) as response,
-        ):
-            if response.status != HTTPStatus.OK:
-                raise RspamImapError(f"Failed to check message: {response.status}")
-            if _log.getEffectiveLevel() >= logging.INFO:
-                _log.info(
-                    "Checked message: %s '%s' -> %s",
-                    message.get("Message-ID"),
-                    str(message.get("Subject")).replace("\n", " "),
-                    (await response.json())["score"],
+        try:
+            async with (
+                aiohttp.ClientSession() as session,
+                session.post(
+                    f"{self.rspamd_url}/checkv2",
+                    headers={
+                        "Password": self.rspamd_password,
+                    },
+                    data=message.as_bytes(),
+                ) as response,
+            ):
+                if response.status != HTTPStatus.OK:
+                    raise RspamImapError(f"Failed to check message: {response.status}")
+                if _log.getEffectiveLevel() >= logging.INFO:
+                    _log.info(
+                        "Checked message: %s -> %s",
+                        email_log_repr(message),
+                        (await response.json())["score"],
+                    )
+                _log.debug(
+                    "Checked message: %s -> %s",
+                    email_log_repr(message),
+                    await response.json(),
                 )
-            _log.debug(
-                "Checked message: %s '%s' -> %s",
-                message.get("Message-ID"),
-                str(message.get("Subject")).replace("\n", " "),
-                await response.json(),
+                return await response.json()
+        except aiohttp.ClientResponseError as e:
+            _log.warning(
+                "Failed to check message: %s -> %s",
+                email_log_repr(message),
+                e,
             )
-            return await response.json()
 
     def _iter_mails(
         self,
@@ -214,7 +239,7 @@ class RspamImap:
                     flags_add="\\Seen $Junk",
                     dry_run=self.dry_run,
                 )
-                self.blacklist_add(email_from(message))
+                self.blacklist_add(email_from(message)[1])
 
             await asyncio.gather(
                 *(
@@ -234,7 +259,7 @@ class RspamImap:
                 await self._rspam_learn(message, "ham")
                 message["X-Spam"] = "NO"
                 imap_replace(conn, "INBOX", msgid, message, dry_run=self.dry_run)
-                self.blacklist_remove(email_from(message))
+                self.blacklist_remove(email_from(message)[1])
 
             await asyncio.gather(
                 *(
@@ -256,9 +281,8 @@ class RspamImap:
                 if email_date(message) < date_delete_before:
                     _log.info(
                         ("[DRY RUN] " if self.dry_run else "")
-                        + "Deleting spam message %s '%s'",
-                        message.get("Message-ID"),
-                        str(message.get("Subject")).replace("\n", " "),
+                        + "Deleting spam message %s",
+                        email_log_repr(message),
                     )
                     if self.dry_run:
                         continue
@@ -282,9 +306,8 @@ class RspamImap:
                 if result["score"] >= self.score_delete:
                     _log.info(
                         ("[DRY RUN] " if self.dry_run else "")
-                        + "Deleting message %s '%s' with score %.2f",
-                        message.get("Message-ID"),
-                        str(message.get("Subject")).replace("\n", " "),
+                        + "Deleting message %s with score %.2f",
+                        email_log_repr(message),
                         result["score"],
                     )
                     if self.dry_run:
@@ -297,9 +320,8 @@ class RspamImap:
                 elif result["score"] >= self.score_move:
                     _log.info(
                         ("[DRY RUN] " if self.dry_run else "")
-                        + "Moving message %s '%s' to spam with score %.2f",
-                        message.get("Message-ID"),
-                        str(message.get("Subject")).replace("\n", " "),
+                        + "Moving message %s to spam with score %.2f",
+                        email_log_repr(message),
                         result["score"],
                     )
                     message["X-Spam"] = "YES"
