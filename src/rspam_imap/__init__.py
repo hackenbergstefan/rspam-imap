@@ -134,6 +134,7 @@ class RspamImap:
         self.dry_run = dry_run
         self.last_run = last_run
         self.blacklist_file = blacklist_file
+        self.spam_processed = set()
 
     @contextmanager
     def imap(self) -> Generator[imaplib.IMAP4_SSL, None, None]:
@@ -225,6 +226,7 @@ class RspamImap:
             yield (int(num), message)
 
     async def learn_spam(self) -> None:
+        _log.info(f"{self.name}: learn_spam")
         with self.imap() as conn:
             conn.select(self.spam_folder)
 
@@ -240,11 +242,14 @@ class RspamImap:
                     dry_run=self.dry_run,
                 )
                 self.blacklist_add(email_from(message)[1])
+                if id := message.get("Message-ID"):
+                    self.spam_processed.add(id)
 
             await asyncio.gather(
                 *(
                     process_spam(msgid, message)
                     for msgid, message in self._iter_mails(conn)
+                    if message.get("Message-ID") not in self.spam_processed
                 )
             )
             result = conn.expunge()
@@ -252,6 +257,7 @@ class RspamImap:
                 raise RspamImapError("Failed to expunge")
 
     async def learn_ham(self) -> None:
+        _log.info(f"{self.name}: learn_ham")
         with self.imap() as conn:
             conn.select(self.ham_folder)
 
@@ -272,6 +278,7 @@ class RspamImap:
                 raise RspamImapError("Failed to expunge")
 
     def cleanup_spam(self) -> None:
+        _log.info(f"{self.name}: cleanup_spam")
         date_delete_before = datetime.datetime.now(datetime.UTC) - datetime.timedelta(
             days=self.spam_delete_after
         )
@@ -297,6 +304,7 @@ class RspamImap:
                 raise RspamImapError(f"Failed to expunge message {msgid}")
 
     async def check(self) -> None:
+        _log.info(f"{self.name}: check")
         with self.imap() as conn:
             conn.select("INBOX")
 
