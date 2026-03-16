@@ -29,11 +29,12 @@ class ExtendedMail(EmailMessage):
     def date(self) -> datetime.datetime:
         """Return the email date as a datetime."""
         date = self.get("Date")
-        return (
-            email.utils.parsedate_to_datetime(date)
-            if date
-            else datetime.datetime.fromtimestamp(0, datetime.UTC)
-        )
+        if date:
+            parsed = email.utils.parsedate_to_datetime(date)
+            if parsed.tzinfo is None:
+                parsed = parsed.replace(tzinfo=datetime.UTC)
+            return parsed
+        return datetime.datetime.fromtimestamp(0, datetime.UTC)
 
     @property
     def sender(self) -> tuple[str, str]:
